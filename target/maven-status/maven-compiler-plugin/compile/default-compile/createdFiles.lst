@@ -1,3 +1,4 @@
 com\library\model\Book.class
+com\library\database\DatabaseConnection.class
 com\library\Main.class
 com\library\model\Member.class
