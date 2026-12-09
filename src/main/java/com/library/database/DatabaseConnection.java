@@ -8,6 +8,7 @@ import java.sql.SQLException;
 public class DatabaseConnection {
 
     // PostgreSQL database connection details
+    //local database
     private static final String URL =
             "jdbc:postgresql://localhost:5432/library_db";
 
