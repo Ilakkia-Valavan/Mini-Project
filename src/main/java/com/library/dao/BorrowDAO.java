@@ -1,15 +1,21 @@
-
+//BorrowDAO.java
 package com.library.dao;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.library.database.DatabaseConnection;
 import com.library.exception.BookNotAvailableException;
 import com.library.exception.BookNotFoundException;
 import com.library.exception.BorrowLimitExceededException;
+import com.library.model.Book;
+import com.library.model.BorrowedBook;
 
 public class BorrowDAO {
 
@@ -117,7 +123,13 @@ public class BorrowDAO {
 
                     statement.setString(1, isbn);
 
-                    statement.executeUpdate();
+                    int rowsAffected = statement.executeUpdate();
+
+                     if (rowsAffected != 1) {
+                        throw new SQLException(
+                                "Could not update book availability."
+                        );
+                    }
                 }
 
                 // STEP 6: Save all database changes
@@ -255,6 +267,126 @@ public class BorrowDAO {
             }
         }
     }
+
+
+    // Retrieve all books borrowed by a particular member
+    public List<Book> getBorrowedBooksByMember(String memberId)
+            throws SQLException {
+
+        List<Book> borrowedBooks = new ArrayList<>();
+
+        String sql =
+                "SELECT books.* "
+                + "FROM books "
+                + "INNER JOIN borrowed_books "
+                + "ON books.isbn = borrowed_books.isbn "
+                + "WHERE borrowed_books.member_id = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            // Set the member ID in the SQL query
+            statement.setString(1, memberId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+
+                // Process every matching book
+                while (resultSet.next()) {
+
+                    Book book = new Book(
+                            resultSet.getString("title"),
+                            resultSet.getString("author"),
+                            resultSet.getInt("year"),
+                            resultSet.getString("isbn")
+                    );
+
+                    // Borrowed books are unavailable
+                    book.setAvailable(resultSet.getBoolean("available"));
+
+                    borrowedBooks.add(book);
+                }
+            }
+        }
+
+        return borrowedBooks;
+    }
+
+
+    // Retrieve all currently borrowed books in the library
+    public List<BorrowedBook> getAllBorrowedBooks() throws SQLException {
+
+        List<BorrowedBook> borrowedBooks = new ArrayList<>();
+
+        String sql =
+                "SELECT "
+                + "m.member_id, "
+                + "m.name, "
+                + "m.email, "
+                + "b.isbn, "
+                + "b.title, "
+                + "b.author, "
+                + "b.year, "
+                + "bb.borrowed_at "
+                + "FROM borrowed_books bb "
+                + "JOIN members m ON bb.member_id = m.member_id "
+                + "JOIN books b ON bb.isbn = b.isbn "
+                + "ORDER BY bb.borrowed_at DESC";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+
+            while (resultSet.next()) {
+
+                Timestamp timestamp =
+                        resultSet.getTimestamp("borrowed_at");
+
+                LocalDateTime borrowedAt =
+                        timestamp != null ? timestamp.toLocalDateTime() : null;
+
+                BorrowedBook borrowedBook = new BorrowedBook(
+                        resultSet.getString("member_id"),
+                        resultSet.getString("name"),
+                        resultSet.getString("email"),
+                        resultSet.getString("isbn"),
+                        resultSet.getString("title"),
+                        resultSet.getString("author"),
+                        resultSet.getInt("year"),
+                        borrowedAt
+                );
+
+                borrowedBooks.add(borrowedBook);
+            }
+        }
+
+        return borrowedBooks;
+    }
+
+
+    // Retrieve the number of books currently borrowed by a member
+    public int getBorrowedBookCount(String memberId) throws SQLException {
+
+        String sql =
+                "SELECT COUNT(*) FROM borrowed_books WHERE member_id = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, memberId);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+
+                if (resultSet.next()) {
+                    return resultSet.getInt(1);
+                }
+            }
+        }
+
+        return 0;
+    }
+
+
+
 
 
 

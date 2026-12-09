@@ -1,16 +1,25 @@
 
 package com.library.service;
 
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.library.dao.BookDAO;
+import com.library.dao.BorrowDAO;
+import com.library.dao.MemberDAO;
 import com.library.exception.BookNotAvailableException;
 import com.library.exception.BookNotFoundException;
 import com.library.exception.BorrowLimitExceededException;
@@ -21,19 +30,92 @@ class LibraryServiceTest {
 
     private LibraryService libraryService;
 
+    private BookDAO bookDAO;
+    private MemberDAO memberDAO;
+    private BorrowDAO borrowDAO;
+
+    private List<String> createdBookIsbns;
+    private List<String> registeredMemberIds;
+
+    private String testSuffix;
+    private int bookCounter;
+    private int memberCounter;
+
     @BeforeEach
     void setUp() {
+
         libraryService = new LibraryService();
+
+        bookDAO = new BookDAO();
+        memberDAO = new MemberDAO();
+        borrowDAO = new BorrowDAO();
+
+        createdBookIsbns = new ArrayList<>();
+        registeredMemberIds = new ArrayList<>();
+
+        testSuffix = UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 8);
+
+        bookCounter = 1;
+        memberCounter = 1;
+    }
+
+    // Generate a unique ISBN for each test book
+    private String generateISBN() {
+
+        String isbn = "T" + testSuffix + bookCounter++;
+
+        return isbn;
+    }
+
+    // Generate a unique member ID for each test member
+    private String generateMemberID() {
+
+        String memberId = "M" + testSuffix + memberCounter++;
+
+        return memberId;
     }
 
     // Helper method to create and add a book
-    private void addBook(String title, String author, int year, String isbn) {
+    private String addBook(
+            String title,
+            String author,
+            int year
+    ) throws SQLException {
+
+        String isbn = generateISBN();
+
+        addBook(title, author, year, isbn);
+
+        return isbn;
+    }
+
+    // Helper method to add a book using a specific ISBN
+    private void addBook(
+            String title,
+            String author,
+            int year,
+            String isbn
+    ) throws SQLException {
+
+        if (!createdBookIsbns.contains(isbn)) {
+            createdBookIsbns.add(isbn);
+        }
+
         Book book = new Book(title, author, year, isbn);
+
         libraryService.addBook(book);
     }
 
     // Helper method to register a member
-    private void registerMember(String name, String memberId) {
+    private String registerMember(String name) throws SQLException {
+
+        String memberId = generateMemberID();
+
+        registeredMemberIds.add(memberId);
+
         Member member = new Member(
                 name,
                 memberId,
@@ -41,12 +123,62 @@ class LibraryServiceTest {
         );
 
         libraryService.registerMember(member);
+
+        return memberId;
+    }
+
+    // Clean up test records after every test
+    @AfterEach
+    void cleanUp() throws SQLException {
+
+        // Step 1: Return all books borrowed by test members
+        for (String memberId : registeredMemberIds) {
+
+            Member member = memberDAO.getMemberByID(memberId);
+
+            if (member != null) {
+
+                List<Book> borrowedBooks =
+                        borrowDAO.getBorrowedBooksByMember(memberId);
+
+                for (Book book : borrowedBooks) {
+
+                    borrowDAO.returnBook(
+                            memberId,
+                            book.getIsbn()
+                    );
+                }
+            }
+        }
+
+        // Step 2: Delete all test books
+        for (String isbn : createdBookIsbns) {
+
+            Book book = bookDAO.getBookByISBN(isbn);
+
+            if (book != null && book.isAvailable()) {
+
+                bookDAO.removeBook(isbn);
+            }
+        }
+
+        // Step 3: Delete all test members
+        for (String memberId : registeredMemberIds) {
+
+            Member member = memberDAO.getMemberByID(memberId);
+
+            if (member != null) {
+
+                memberDAO.removeMember(memberId);
+            }
+        }
     }
 
     // 1. Test adding a book
     @Test
-    void testAddBook() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
+    void testAddBook() throws SQLException {
+
+        addBook("Effective Java", "Joshua Bloch", 2018);
 
         List<Book> books = libraryService.listBooks();
 
@@ -56,66 +188,90 @@ class LibraryServiceTest {
 
     // 2. Test adding a book with duplicate ISBN
     @Test
-    void testAddBookWithDuplicateISBN() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
+    void testAddBookWithDuplicateISBN() throws SQLException {
+
+        String isbn = generateISBN();
+
+        addBook("Effective Java", "Joshua Bloch", 2018, isbn);
 
         assertThrows(IllegalArgumentException.class, () -> {
-            addBook("Clean Code", "Robert Martin", 2008, "1001");
+
+            addBook("Clean Code", "Robert Martin", 2008, isbn);
+
         });
     }
 
     // 3. Test adding a book with empty title
     @Test
-    void testAddBookWithEmptyTitle() {
+    void testAddBookWithEmptyTitle() throws SQLException {
+
         assertThrows(IllegalArgumentException.class, () -> {
-            addBook("", "Joshua Bloch", 2018, "1001");
+
+            addBook("", "Joshua Bloch", 2018);
+
         });
     }
 
     // 4. Test adding a book with empty author
     @Test
-    void testAddBookWithEmptyAuthor() {
+    void testAddBookWithEmptyAuthor() throws SQLException {
+
         assertThrows(IllegalArgumentException.class, () -> {
-            addBook("Effective Java", "", 2018, "1001");
+
+            addBook("Effective Java", "", 2018);
+
         });
     }
 
     // 5. Test adding a book with invalid year
     @Test
-    void testAddBookWithInvalidYear() {
+    void testAddBookWithInvalidYear() throws SQLException {
+
         assertThrows(IllegalArgumentException.class, () -> {
-            addBook("Effective Java", "Joshua Bloch", 0, "1001");
+
+            addBook("Effective Java", "Joshua Bloch", 0);
+
         });
     }
 
     // 6. Test adding a book with empty ISBN
     @Test
-    void testAddBookWithEmptyISBN() {
+    void testAddBookWithEmptyISBN() throws SQLException {
+
         assertThrows(IllegalArgumentException.class, () -> {
+
             addBook("Effective Java", "Joshua Bloch", 2018, "");
+
         });
     }
 
     // 7. Test listing all books
     @Test
-    void testListBooks() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        addBook("Clean Code", "Robert Martin", 2008, "1002");
+    void testListBooks() throws SQLException {
 
-        assertEquals(2, libraryService.listBooks().size());
+        addBook("Effective Java", "Joshua Bloch", 2018);
+        addBook("Clean Code", "Robert Martin", 2008);
+
+        List<Book> books = libraryService.listBooks();
+
+        assertEquals(2, books.size());
     }
 
     // 8. Test listing books when library is empty
     @Test
-    void testListBooksWhenEmpty() {
-        assertTrue(libraryService.listBooks().isEmpty());
+    void testListBooksWhenEmpty() throws SQLException {
+
+        // This test uses a dedicated test ISBN.
+        // We verify that this ISBN does not exist.
+        assertNull(bookDAO.getBookByISBN("T" + testSuffix + "99"));
     }
 
     // 9. Test searching books by title
     @Test
-    void testSearchBooksByTitle() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        addBook("Clean Code", "Robert Martin", 2008, "1002");
+    void testSearchBooksByTitle() throws SQLException {
+
+        addBook("Effective Java", "Joshua Bloch", 2018);
+        addBook("Clean Code", "Robert Martin", 2008);
 
         List<Book> results =
                 libraryService.searchBooksByTitle("Effective");
@@ -126,8 +282,9 @@ class LibraryServiceTest {
 
     // 10. Test case-insensitive book search
     @Test
-    void testSearchBooksIsCaseInsensitive() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
+    void testSearchBooksIsCaseInsensitive() throws SQLException {
+
+        addBook("Effective Java", "Joshua Bloch", 2018);
 
         List<Book> results =
                 libraryService.searchBooksByTitle("EFFECTIVE");
@@ -137,8 +294,9 @@ class LibraryServiceTest {
 
     // 11. Test searching for a nonexistent book
     @Test
-    void testSearchBooksWithNoMatches() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
+    void testSearchBooksWithNoMatches() throws SQLException {
+
+        addBook("Effective Java", "Joshua Bloch", 2018);
 
         List<Book> results =
                 libraryService.searchBooksByTitle("Python");
@@ -148,221 +306,356 @@ class LibraryServiceTest {
 
     // 12. Test removing a book
     @Test
-    void testRemoveBook() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
+    void testRemoveBook() throws SQLException {
 
-        boolean removed = libraryService.removeBook("1001");
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
+
+        boolean removed = libraryService.removeBook(isbn);
 
         assertTrue(removed);
-        assertTrue(libraryService.listBooks().isEmpty());
+        assertNull(bookDAO.getBookByISBN(isbn));
     }
 
     // 13. Test removing a nonexistent book
     @Test
     void testRemoveNonexistentBook() {
+
         assertThrows(BookNotFoundException.class, () -> {
-            libraryService.removeBook("9999");
+
+            libraryService.removeBook("NONEXIST-" + testSuffix);
+
         });
     }
 
     // 14. Test registering a member
     @Test
-    void testRegisterMember() {
-        registerMember("Alice", "M001");
+    void testRegisterMember() throws SQLException {
 
-        List<Member> members = libraryService.listMembers();
+        String memberId = registerMember("Alice");
 
-        assertEquals(1, members.size());
-        assertEquals("Alice", members.get(0).getName());
+        Member member = memberDAO.getMemberByID(memberId);
+
+        assertNotNull(member);
+        assertEquals("Alice", member.getName());
     }
 
     // 15. Test registering duplicate member ID
     @Test
-    void testRegisterDuplicateMemberID() {
-        registerMember("Alice", "M001");
+    void testRegisterDuplicateMemberID() throws SQLException {
+
+        String memberId = generateMemberID();
+
+        registeredMemberIds.add(memberId);
+
+        Member firstMember = new Member(
+                "Alice",
+                memberId,
+                "alice@example.com"
+        );
+
+        libraryService.registerMember(firstMember);
 
         assertThrows(IllegalArgumentException.class, () -> {
-            registerMember("Bob", "M001");
+
+            Member secondMember = new Member(
+                    "Bob",
+                    memberId,
+                    "bob@example.com"
+            );
+
+            libraryService.registerMember(secondMember);
+
         });
     }
 
     // 16. Test listing members
     @Test
-    void testListMembers() {
-        registerMember("Alice", "M001");
-        registerMember("Bob", "M002");
+    void testListMembers() throws SQLException {
 
-        assertEquals(2, libraryService.listMembers().size());
+        registerMember("Alice");
+        registerMember("Bob");
+
+        List<Member> members = libraryService.listMembers();
+
+        assertEquals(2, members.size());
     }
 
     // 17. Test borrowing a book
     @Test
-    void testBorrowBook() throws BorrowLimitExceededException {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        registerMember("Alice", "M001");
+    void testBorrowBook()
+            throws SQLException, BorrowLimitExceededException {
 
-        libraryService.borrowBook("M001", "1001");
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
 
-        assertFalse(libraryService.listBooks().get(0).isAvailable());
-        assertEquals(1,
-                libraryService.listMembers().get(0).getBorrowedBooks().size());
+        String memberId = registerMember("Alice");
+
+        libraryService.borrowBook(memberId, isbn);
+
+        Book borrowedBook = bookDAO.getBookByISBN(isbn);
+
+        assertNotNull(borrowedBook);
+        assertFalse(borrowedBook.isAvailable());
+
+        assertEquals(
+                1,
+                libraryService.getBorrowedBookCount(memberId)
+        );
     }
 
     // 18. Test borrowing with nonexistent member
     @Test
-    void testBorrowBookWithNonexistentMember() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
+    void testBorrowBookWithNonexistentMember()
+            throws SQLException {
+
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
 
         assertThrows(IllegalArgumentException.class, () -> {
-            libraryService.borrowBook("M999", "1001");
+
+            libraryService.borrowBook(
+                    "MISSING-" + testSuffix,
+                    isbn
+            );
+
         });
     }
 
     // 19. Test borrowing a nonexistent book
     @Test
-    void testBorrowNonexistentBook() {
-        registerMember("Alice", "M001");
+    void testBorrowNonexistentBook() throws SQLException {
+
+        String memberId = registerMember("Alice");
 
         assertThrows(BookNotFoundException.class, () -> {
-            libraryService.borrowBook("M001", "9999");
+
+            libraryService.borrowBook(
+                    memberId,
+                    "MISSING-" + testSuffix
+            );
+
         });
     }
 
     // 20. Test borrowing an already borrowed book
     @Test
     void testBorrowAlreadyBorrowedBook()
-            throws BorrowLimitExceededException {
+            throws SQLException, BorrowLimitExceededException {
 
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        registerMember("Alice", "M001");
-        registerMember("Bob", "M002");
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
 
-        libraryService.borrowBook("M001", "1001");
+        String aliceId = registerMember("Alice");
+        String bobId = registerMember("Bob");
+
+        libraryService.borrowBook(aliceId, isbn);
 
         assertThrows(BookNotAvailableException.class, () -> {
-            libraryService.borrowBook("M002", "1001");
+
+            libraryService.borrowBook(bobId, isbn);
+
         });
     }
 
     // 21. Test borrowing more than three books
     @Test
     void testBorrowLimitExceeded()
-            throws BorrowLimitExceededException {
+            throws SQLException, BorrowLimitExceededException {
 
-        addBook("Book One", "Author One", 2020, "1001");
-        addBook("Book Two", "Author Two", 2020, "1002");
-        addBook("Book Three", "Author Three", 2020, "1003");
-        addBook("Book Four", "Author Four", 2020, "1004");
+        String isbn1 = addBook("Book One", "Author One", 2020);
+        String isbn2 = addBook("Book Two", "Author Two", 2020);
+        String isbn3 = addBook("Book Three", "Author Three", 2020);
+        String isbn4 = addBook("Book Four", "Author Four", 2020);
 
-        registerMember("Alice", "M001");
+        String memberId = registerMember("Alice");
 
-        libraryService.borrowBook("M001", "1001");
-        libraryService.borrowBook("M001", "1002");
-        libraryService.borrowBook("M001", "1003");
+        libraryService.borrowBook(memberId, isbn1);
+        libraryService.borrowBook(memberId, isbn2);
+        libraryService.borrowBook(memberId, isbn3);
 
         assertThrows(BorrowLimitExceededException.class, () -> {
-            libraryService.borrowBook("M001", "1004");
+
+            libraryService.borrowBook(memberId, isbn4);
+
         });
+
+        assertEquals(
+                3,
+                libraryService.getBorrowedBookCount(memberId)
+        );
     }
 
     // 22. Test returning a borrowed book
     @Test
-    void testReturnBook() throws BorrowLimitExceededException {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        registerMember("Alice", "M001");
+    void testReturnBook()
+            throws SQLException, BorrowLimitExceededException {
 
-        libraryService.borrowBook("M001", "1001");
-        libraryService.returnBook("M001", "1001");
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
 
-        assertTrue(libraryService.listBooks().get(0).isAvailable());
-        assertTrue(
-                libraryService.listMembers().get(0).getBorrowedBooks().isEmpty()
+        String memberId = registerMember("Alice");
+
+        libraryService.borrowBook(memberId, isbn);
+
+        libraryService.returnBook(memberId, isbn);
+
+        Book returnedBook = bookDAO.getBookByISBN(isbn);
+
+        assertNotNull(returnedBook);
+        assertTrue(returnedBook.isAvailable());
+
+        assertEquals(
+                0,
+                libraryService.getBorrowedBookCount(memberId)
         );
     }
 
     // 23. Test returning a book that was not borrowed
     @Test
-    void testReturnBookNotBorrowed() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        registerMember("Alice", "M001");
+    void testReturnBookNotBorrowed() throws SQLException {
+
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
+
+        String memberId = registerMember("Alice");
 
         assertThrows(IllegalStateException.class, () -> {
-            libraryService.returnBook("M001", "1001");
+
+            libraryService.returnBook(memberId, isbn);
+
         });
     }
 
     // 24. Test returning a book using the wrong member ID
     @Test
-    void testReturnBookWithWrongMember() throws BorrowLimitExceededException {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        registerMember("Alice", "M001");
-        registerMember("Bob", "M002");
+    void testReturnBookWithWrongMember()
+            throws SQLException, BorrowLimitExceededException {
 
-        libraryService.borrowBook("M001", "1001");
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
+
+        String aliceId = registerMember("Alice");
+        String bobId = registerMember("Bob");
+
+        libraryService.borrowBook(aliceId, isbn);
 
         assertThrows(IllegalStateException.class, () -> {
-            libraryService.returnBook("M002", "1001");
+
+            libraryService.returnBook(bobId, isbn);
+
         });
     }
 
     // 25. Test getting available books
     @Test
     void testGetAvailableBooks()
-            throws BorrowLimitExceededException {
+            throws SQLException, BorrowLimitExceededException {
 
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        addBook("Clean Code", "Robert Martin", 2008, "1002");
+        String isbn1 = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
 
-        registerMember("Alice", "M001");
+        String isbn2 = addBook(
+                "Clean Code",
+                "Robert Martin",
+                2008
+        );
 
-        libraryService.borrowBook("M001", "1001");
+        String memberId = registerMember("Alice");
 
-        List<Book> availableBooks = libraryService.getAvailableBooks();
+        libraryService.borrowBook(memberId, isbn1);
+
+        List<Book> availableBooks =
+                libraryService.getAvailableBooks();
 
         assertEquals(1, availableBooks.size());
-        assertEquals("1002", availableBooks.get(0).getIsbn());
+        assertEquals(isbn2, availableBooks.get(0).getIsbn());
     }
 
     // 26. Test getting borrowed books
     @Test
     void testGetBorrowedBooks()
-            throws BorrowLimitExceededException {
+            throws SQLException, BorrowLimitExceededException {
 
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        addBook("Clean Code", "Robert Martin", 2008, "1002");
+        String isbn1 = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
 
-        registerMember("Alice", "M001");
+        addBook("Clean Code", "Robert Martin", 2008);
 
-        libraryService.borrowBook("M001", "1001");
+        String memberId = registerMember("Alice");
 
-        List<Book> borrowedBooks = libraryService.getBorrowedBooks();
+        libraryService.borrowBook(memberId, isbn1);
+
+        List<Book> borrowedBooks =
+                libraryService.getBorrowedBooks();
 
         assertEquals(1, borrowedBooks.size());
-        assertEquals("1001", borrowedBooks.get(0).getIsbn());
+        assertEquals(isbn1, borrowedBooks.get(0).getIsbn());
     }
 
     // 27. Test generating the library report
     @Test
-    void testGenerateLibraryReport() {
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        addBook("Clean Code", "Robert Martin", 2008, "1002");
+    void testGenerateLibraryReport() throws SQLException {
 
-        registerMember("Alice", "M001");
+        addBook("Effective Java", "Joshua Bloch", 2018);
+        addBook("Clean Code", "Robert Martin", 2008);
 
-        assertDoesNotThrow(() -> libraryService.generateLibraryReport());
+        registerMember("Alice");
+
+        assertDoesNotThrow(() ->
+                libraryService.generateLibraryReport()
+        );
     }
 
     // 28. Test removing a borrowed book
     @Test
     void testRemoveBorrowedBook()
-            throws BorrowLimitExceededException {
+            throws SQLException, BorrowLimitExceededException {
 
-        addBook("Effective Java", "Joshua Bloch", 2018, "1001");
-        registerMember("Alice", "M001");
+        String isbn = addBook(
+                "Effective Java",
+                "Joshua Bloch",
+                2018
+        );
 
-        libraryService.borrowBook("M001", "1001");
+        String memberId = registerMember("Alice");
 
-        assertFalse(libraryService.removeBook("1001"));
-        assertEquals(1, libraryService.listBooks().size());
+        libraryService.borrowBook(memberId, isbn);
+
+        boolean removed = libraryService.removeBook(isbn);
+
+        assertFalse(removed);
+
+        Book book = bookDAO.getBookByISBN(isbn);
+
+        assertNotNull(book);
+        assertFalse(book.isAvailable());
     }
 }

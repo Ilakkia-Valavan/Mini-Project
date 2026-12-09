@@ -5,8 +5,10 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,6 +21,7 @@ import com.library.exception.BookNotAvailableException;
 import com.library.exception.BookNotFoundException;
 import com.library.exception.BorrowLimitExceededException;
 import com.library.model.Book;
+import com.library.model.BorrowedBook;
 import com.library.model.Member;
 
 class BorrowDAOTest {
@@ -286,6 +289,178 @@ class BorrowDAOTest {
         assertThrows(IllegalArgumentException.class,
                 () -> borrowDAO.returnBook("INVALID-MEMBER", ISBN_1));
     }
+
+
+    @Test
+    void testGetAllBorrowedBooks() throws Exception {
+
+        // Create two members
+        createMember(MEMBER_1);
+        createMember(MEMBER_2);
+
+        // Create two books
+        createBook(ISBN_1);
+        createBook(ISBN_2);
+
+        // Each member borrows one book
+        borrowDAO.borrowBook(MEMBER_1, ISBN_1);
+        borrowDAO.borrowBook(MEMBER_2, ISBN_2);
+
+        // Retrieve all borrowed books
+        List<BorrowedBook> borrowedBooks =
+                borrowDAO.getAllBorrowedBooks();
+
+        // Verify that both records were retrieved
+        assertEquals(2, borrowedBooks.size());
+    }
+
+
+    @Test
+    void testGetAllBorrowedBooksContainsCorrectDetails() throws Exception {
+
+        createMember(MEMBER_1);
+        createBook(ISBN_1);
+
+        borrowDAO.borrowBook(MEMBER_1, ISBN_1);
+
+        List<BorrowedBook> borrowedBooks =
+                borrowDAO.getAllBorrowedBooks();
+
+        assertEquals(1, borrowedBooks.size());
+
+        BorrowedBook borrowedBook = borrowedBooks.get(0);
+
+        assertEquals(MEMBER_1, borrowedBook.getMemberId());
+        assertEquals("Test Member", borrowedBook.getMemberName());
+        assertEquals("test@example.com", borrowedBook.getMemberEmail());
+
+        assertEquals(ISBN_1, borrowedBook.getIsbn());
+        assertEquals("Test Java Book", borrowedBook.getTitle());
+        assertEquals("Test Author", borrowedBook.getAuthor());
+        assertEquals(2025, borrowedBook.getYear());
+
+        assertNotNull(borrowedBook.getBorrowedAt());
+    }
+
+
+    @Test
+    void testGetAllBorrowedBooksWhenNoneExist() throws Exception {
+
+        List<BorrowedBook> borrowedBooks =
+                borrowDAO.getAllBorrowedBooks();
+
+        assertNotNull(borrowedBooks);
+        assertTrue(borrowedBooks.isEmpty());
+    }
+
+
+    @Test
+    void testReturnedBookIsExcludedFromAllBorrowedBooks() throws Exception {
+
+        createMember(MEMBER_1);
+        createBook(ISBN_1);
+        createBook(ISBN_2);
+
+        // Borrow both books
+        borrowDAO.borrowBook(MEMBER_1, ISBN_1);
+        borrowDAO.borrowBook(MEMBER_1, ISBN_2);
+
+        // Return the first book
+        borrowDAO.returnBook(MEMBER_1, ISBN_1);
+
+        // Retrieve all currently borrowed books
+        List<BorrowedBook> borrowedBooks =
+                borrowDAO.getAllBorrowedBooks();
+
+        // Only the second book should remain
+        assertEquals(1, borrowedBooks.size());
+
+        assertEquals(ISBN_2, borrowedBooks.get(0).getIsbn());
+        assertEquals("Test Java Book", borrowedBooks.get(0).getTitle());
+    }
+
+
+    @Test
+    void testGetBorrowedBookCount() throws Exception {
+
+        createMember(MEMBER_1);
+
+        createBook(ISBN_1);
+        createBook(ISBN_2);
+
+        // Member borrows two books
+        borrowDAO.borrowBook(MEMBER_1, ISBN_1);
+        borrowDAO.borrowBook(MEMBER_1, ISBN_2);
+
+        // Retrieve the borrowing count
+        int borrowedCount =
+                borrowDAO.getBorrowedBookCount(MEMBER_1);
+
+        assertEquals(2, borrowedCount);
+    }
+
+
+    @Test
+    void testGetBorrowedBookCountWhenOneBookIsBorrowed()
+            throws Exception {
+
+        createMember(MEMBER_1);
+        createBook(ISBN_1);
+
+        borrowDAO.borrowBook(MEMBER_1, ISBN_1);
+
+        int borrowedCount =
+                borrowDAO.getBorrowedBookCount(MEMBER_1);
+
+        assertEquals(1, borrowedCount);
+    }
+
+
+    @Test
+    void testGetBorrowedBookCountWhenNoBooksAreBorrowed()
+            throws Exception {
+
+        createMember(MEMBER_1);
+
+        int borrowedCount =
+                borrowDAO.getBorrowedBookCount(MEMBER_1);
+
+        assertEquals(0, borrowedCount);
+    }
+
+
+    @Test
+    void testGetBorrowedBookCountAfterReturningBook()
+            throws Exception {
+
+        createMember(MEMBER_1);
+
+        createBook(ISBN_1);
+        createBook(ISBN_2);
+
+        // Borrow two books
+        borrowDAO.borrowBook(MEMBER_1, ISBN_1);
+        borrowDAO.borrowBook(MEMBER_1, ISBN_2);
+
+        // Verify initial count
+        assertEquals(2,
+                borrowDAO.getBorrowedBookCount(MEMBER_1));
+
+        // Return one book
+        borrowDAO.returnBook(MEMBER_1, ISBN_1);
+
+        // Verify updated count
+        assertEquals(1,
+                borrowDAO.getBorrowedBookCount(MEMBER_1));
+    }
+
+
+
+
+
+
+
+
 
 
 

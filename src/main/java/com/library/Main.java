@@ -1,8 +1,7 @@
-//Main.java
-
 
 package com.library;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
 
@@ -15,7 +14,8 @@ import com.library.service.LibraryService;
 
 public class Main {
 
-    private static void addBook(Scanner scanner, LibraryService libraryService) {
+    private static void addBook(Scanner scanner, LibraryService libraryService)
+            throws SQLException {
 
         System.out.println("\n========== ADD A BOOK ==========");
 
@@ -49,20 +49,18 @@ public class Main {
         }
     }
 
-    private static void listBooks(LibraryService libraryService) {
+    private static void listBooks(LibraryService libraryService)
+            throws SQLException {
 
         System.out.println("\n========== ALL BOOKS ==========");
 
-        // Retrieve all books from LibraryService
         List<Book> books = libraryService.listBooks();
 
-        // Check whether the library is empty
         if (books.isEmpty()) {
             System.out.println("No books found in the library.");
             return;
         }
 
-        // Display each book
         for (Book book : books) {
 
             System.out.println("\nTitle: " + book.getTitle());
@@ -70,7 +68,6 @@ public class Main {
             System.out.println("Year: " + book.getYear());
             System.out.println("ISBN: " + book.getIsbn());
 
-            // Display availability
             if (book.isAvailable()) {
                 System.out.println("Status: Available");
             } else {
@@ -81,24 +78,22 @@ public class Main {
         }
     }
 
-    private static void searchBooks(LibraryService libraryService, Scanner scanner) {
+    private static void searchBooks(
+            LibraryService libraryService,
+            Scanner scanner) throws SQLException {
 
         System.out.println("\n========== SEARCH FOR A BOOK ==========");
 
-        // Ask the user for a title
         System.out.print("Enter book title to search: ");
         String title = scanner.nextLine();
 
-        // Search for matching books using LibraryService
         List<Book> results = libraryService.searchBooksByTitle(title);
 
-        // Check whether any books were found
         if (results.isEmpty()) {
             System.out.println("No books found matching: " + title);
             return;
         }
 
-        // Display the matching books
         System.out.println("\n========== SEARCH RESULTS ==========");
 
         for (Book book : results) {
@@ -120,7 +115,9 @@ public class Main {
         System.out.println("Total matching books: " + results.size());
     }
 
-    private static void removeBook(Scanner scanner, LibraryService libraryService) {
+    private static void removeBook(
+            Scanner scanner,
+            LibraryService libraryService) throws SQLException {
 
         System.out.print("Enter ISBN of the book to remove: ");
         String isbn = scanner.nextLine();
@@ -130,6 +127,10 @@ public class Main {
 
             if (removed) {
                 System.out.println("Book removed successfully!");
+            } else {
+                System.out.println(
+                    "Cannot remove this book because it is currently borrowed."
+                );
             }
 
         } catch (BookNotFoundException e) {
@@ -141,12 +142,11 @@ public class Main {
     }
 
     private static void registerMember(
-        Scanner scanner,
-        LibraryService libraryService) {
+            Scanner scanner,
+            LibraryService libraryService) throws SQLException {
 
         System.out.println("\n========== REGISTER A MEMBER ==========");
 
-        // Collect member information
         System.out.print("Enter member name: ");
         String name = scanner.nextLine();
 
@@ -156,10 +156,8 @@ public class Main {
         System.out.print("Enter email address: ");
         String email = scanner.nextLine();
 
-        // Create a Member object
         Member member = new Member(name, memberId, email);
 
-        // Register the member
         try {
             libraryService.registerMember(member);
             System.out.println("Member registered successfully!");
@@ -169,30 +167,30 @@ public class Main {
         }
     }
 
-    private static void listMembers(LibraryService libraryService) {
+    private static void listMembers(LibraryService libraryService)
+            throws SQLException {
 
         System.out.println("\n========== ALL REGISTERED MEMBERS ==========");
 
-        // Retrieve all registered members
         List<Member> members = libraryService.listMembers();
 
-        // Check whether any members exist
         if (members.isEmpty()) {
             System.out.println("No members registered yet.");
             return;
         }
 
-        // Display each member
         for (Member member : members) {
 
             System.out.println("\nName: " + member.getName());
             System.out.println("Member ID: " + member.getMemberId());
             System.out.println("Email: " + member.getEmail());
 
-            // Display the number of borrowed books
-            System.out.println(
-                "Books Borrowed: " + member.getBorrowedBooks().size()
+            // Retrieve the actual borrowing count from PostgreSQL
+            int borrowedBookCount = libraryService.getBorrowedBookCount(
+                member.getMemberId()
             );
+
+            System.out.println("Books Borrowed: " + borrowedBookCount);
 
             System.out.println("------------------------------");
         }
@@ -201,20 +199,18 @@ public class Main {
     }
 
     private static void borrowBook(
-        Scanner scanner,
-        LibraryService libraryService) {
+            Scanner scanner,
+            LibraryService libraryService)
+            throws SQLException {
 
         System.out.println("\n========== BORROW A BOOK ==========");
 
-        // Ask for the member ID
         System.out.print("Enter member ID: ");
         String memberId = scanner.nextLine();
 
-        // Ask for the book ISBN
         System.out.print("Enter book ISBN: ");
         String isbn = scanner.nextLine();
 
-        // Attempt to borrow the book
         try {
             libraryService.borrowBook(memberId, isbn);
 
@@ -228,77 +224,60 @@ public class Main {
 
             System.out.println("Error: " + e.getMessage());
 
-        } catch (BookNotAvailableException  e) {
+        } catch (BookNotAvailableException e) {
 
             System.out.println("Error: " + e.getMessage());
-        }
-        
-        catch (IllegalArgumentException e) {
 
-            if (e.getMessage().equals("Member not found!")) {
-                System.out.println(
-                    "Member not found! Register as a member to borrow"
-                );
-            } else {
-                System.out.println("Error: " + e.getMessage());
-            }
+        } catch (IllegalArgumentException e) {
+
+            System.out.println("Error: " + e.getMessage());
         }
     }
 
     private static void returnBook(
-        Scanner scanner,
-        LibraryService libraryService) {
+            Scanner scanner,
+            LibraryService libraryService)
+            throws SQLException {
 
         System.out.println("\n========== RETURN A BOOK ==========");
 
-        // Ask for the member ID
         System.out.print("Enter member ID: ");
         String memberId = scanner.nextLine();
 
-        // Ask for the book ISBN
         System.out.print("Enter book ISBN: ");
         String isbn = scanner.nextLine();
 
-        // Attempt to return the book
         try {
             libraryService.returnBook(memberId, isbn);
 
             System.out.println("Book returned successfully!");
 
-        } catch (BookNotFoundException  e) {
+        } catch (BookNotFoundException e) {
 
             System.out.println("Error: " + e.getMessage());
 
         } catch (IllegalStateException e) {
 
             System.out.println("Error: " + e.getMessage());
-        }
-        catch (IllegalArgumentException e) {
 
-            if (e.getMessage().equals("Member not found!")) {
-                System.out.println(
-                    "Member not found! Register as a member to return."
-                );
-            } else {
-                System.out.println("Error: " + e.getMessage());
-            }
+        } catch (IllegalArgumentException e) {
+
+            System.out.println("Error: " + e.getMessage());
         }
     }
 
-    private static void viewAvailableBooks(LibraryService libraryService) {
+    private static void viewAvailableBooks(
+            LibraryService libraryService) throws SQLException {
 
         System.out.println("\n========== AVAILABLE BOOKS ==========");
 
-        // Retrieve all available books
         List<Book> availableBooks = libraryService.getAvailableBooks();
 
-        // Check whether any available books exist
         if (availableBooks.isEmpty()) {
             System.out.println("No books are currently available.");
             return;
         }
 
-        // Display available books
         for (Book book : availableBooks) {
 
             System.out.println("\nTitle: " + book.getTitle());
@@ -313,20 +292,18 @@ public class Main {
         System.out.println("Total available books: " + availableBooks.size());
     }
 
-    private static void viewBorrowedBooks(LibraryService libraryService) {
+    private static void viewBorrowedBooks(
+            LibraryService libraryService) throws SQLException {
 
         System.out.println("\n========== BORROWED BOOKS ==========");
 
-        // Retrieve all borrowed books
         List<Book> borrowedBooks = libraryService.getBorrowedBooks();
 
-        // Check whether any borrowed books exist
         if (borrowedBooks.isEmpty()) {
             System.out.println("No books are currently borrowed.");
             return;
         }
 
-        // Display borrowed books
         for (Book book : borrowedBooks) {
 
             System.out.println("\nTitle: " + book.getTitle());
@@ -343,13 +320,10 @@ public class Main {
 
     public static void main(String[] args) {
 
-        // Create Scanner object
         Scanner scanner = new Scanner(System.in);
 
-        // Create LibraryService object
         LibraryService libraryService = new LibraryService();
 
-        // Control the menu loop
         boolean running = true;
 
         System.out.println("=================================");
@@ -374,72 +348,77 @@ public class Main {
 
             System.out.print("\nEnter your choice: ");
 
-            //int choice = scanner.nextInt();
-            //scanner.nextLine();
-
             int choice;
 
             try {
                 choice = Integer.parseInt(scanner.nextLine());
+
             } catch (NumberFormatException e) {
                 System.out.println("Invalid input! Please enter a number.");
                 continue;
             }
 
-            switch (choice) {
+            try {
 
-                case 1:
-                    addBook(scanner, libraryService);
-                    break;
+                switch (choice) {
 
-                case 2:
-                    listBooks(libraryService);
-                    break;
+                    case 1:
+                        addBook(scanner, libraryService);
+                        break;
 
-                case 3:
-                    searchBooks(libraryService, scanner);
-                    break;
+                    case 2:
+                        listBooks(libraryService);
+                        break;
 
-                case 4:
-                    removeBook(scanner, libraryService);
-                    break;
+                    case 3:
+                        searchBooks(libraryService, scanner);
+                        break;
 
-                case 5:
-                    registerMember(scanner, libraryService);
-                    break;
+                    case 4:
+                        removeBook(scanner, libraryService);
+                        break;
 
-                case 6:
-                    listMembers(libraryService);
-                    break;
+                    case 5:
+                        registerMember(scanner, libraryService);
+                        break;
 
-                case 7:
-                    borrowBook(scanner, libraryService);
-                    break;
+                    case 6:
+                        listMembers(libraryService);
+                        break;
 
-                case 8:
-                    returnBook(scanner, libraryService);
-                    break;
+                    case 7:
+                        borrowBook(scanner, libraryService);
+                        break;
 
-                case 9:
-                    viewAvailableBooks(libraryService);
-                    break;
+                    case 8:
+                        returnBook(scanner, libraryService);
+                        break;
 
-                case 10:
-                    viewBorrowedBooks(libraryService);
-                    break;
+                    case 9:
+                        viewAvailableBooks(libraryService);
+                        break;
 
-                case 11:
-                    libraryService.generateLibraryReport();
-                    break;
+                    case 10:
+                        viewBorrowedBooks(libraryService);
+                        break;
 
-                case 12:
-                    running = false;
-                    System.out.println("Thank you for using the Library Management System!");
-                    break;
+                    case 11:
+                        libraryService.generateLibraryReport();
+                        break;
 
-                default:
-                    System.out.println("Invalid choice. Please try again.");
-                    
+                    case 12:
+                        running = false;
+                        System.out.println(
+                            "Thank you for using the Library Management System!"
+                        );
+                        break;
+
+                    default:
+                        System.out.println("Invalid choice. Please try again.");
+                }
+
+            } catch (SQLException e) {
+                System.out.println("Database error: " + e.getMessage());
             }
         }
 
