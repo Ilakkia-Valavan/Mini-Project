@@ -15,22 +15,6 @@ and PostgreSQL** to manage and store library information.
 The project uses a locally hosted PostgreSQL database named
 **`library_db`**.
 
-The Java application connects to PostgreSQL through
-`DatabaseConnection.java` using JDBC.
-
-  Configuration       Value
-  ------------------- ------------------------
-  Database            PostgreSQL
-  Host                `localhost`
-  Port                `5432`
-  Database name       `library_db`
-  Connection method   JDBC
-  Database driver     PostgreSQL JDBC Driver
-
-The database connection is established using Java's
-`DriverManager.getConnection()` method. Database credentials are
-retrieved through environment variables rather than being hardcoded into
-the source code.
 
 ## 3. Database Structure
 
@@ -124,40 +108,10 @@ maintain a complete borrowing history.
 The project follows a layered architecture to separate application
 responsibilities.
 
-  -----------------------------------------------------------------------
-  Component                           Responsibility
-  ----------------------------------- -----------------------------------
-  `Main.java`                         Handles the console interface and
-                                      user input.
-
-  `LibraryService.java`               Implements business logic and
-                                      coordinates operations.
-
-  `BookDAO.java`                      Handles database operations related
-                                      to books.
-
-  `MemberDAO.java`                    Handles database operations related
-                                      to members.
-
-  `BorrowDAO.java`                    Handles borrowing and returning
-                                      operations.
-
-  `ReportDAO.java`                    Retrieves library statistics and
-                                      reports.
-
-  `DatabaseConnection.java`           Establishes PostgreSQL connections
-                                      using JDBC.
-
-  Model classes                       Represent books, members, and
-                                      borrowed-book records.
-
-  Exception classes                   Handle application-specific errors.
-  -----------------------------------------------------------------------
-
+  
 **Application execution flow:**
 
-`Main.java` → `LibraryService.java` → DAO classes →
-`DatabaseConnection.java` → PostgreSQL
+
 
 ## 5. Main Application Features
 
@@ -184,16 +138,7 @@ that cannot be found, and members exceeding their borrowing limit.
 
 ## 6. Technologies Used
 
-  Technology       Purpose
-  ---------------- -------------------------------------------
-  Java 21          Application development
-  Maven            Project and dependency management
-  PostgreSQL       Relational database management
-  JDBC             Communication between Java and PostgreSQL
-  JUnit 5          Automated testing
-  SQL              Database creation, queries, and reporting
-  VS Code          Development environment
-  Git and GitHub   Version control and project hosting
+ 
 
 ## 7. Testing and Verification
 
@@ -300,39 +245,7 @@ Connect to the newly created database:
 
 ### 8.4 Create the Database Tables
 
-The repository includes a `schema.sql` file containing the SQL
-statements required to create the three database tables.
 
-If the file is located at `resources/schema.sql`, run the
-following command from the project root in PowerShell:
-
-``` powershell
-psql -U postgres -d library_db -h localhost -f resources/schema.sql
-```
-
-The script creates:
-
--   `books`
--   `members`
--   `borrowed_books`
-
-Verify that all three tables have been created:
-
-``` powershell
-psql -U postgres -d library_db -h localhost
-```
-
-Then, inside the PostgreSQL shell, run:
-
-``` sql
-\dt
-```
-
-Exit PostgreSQL:
-
-``` sql
-\q
-```
 
 ### 8.5 Configure the Database Password
 
@@ -391,37 +304,11 @@ database-backed tests.
 
 To launch the Mini Library Console Application, execute:
 
-``` powershell
-mvn exec:java "-Dexec.mainClass=com.library.Main"
-```
 
-The application will display the library management menu in the
-terminal.
-
-Users can then select the available operations, including adding books,
-registering members, borrowing and returning books, searching for books,
-and generating reports.
-
-**Important:** The Maven Exec Plugin must be configured in `pom.xml` for
-this command to work. The project must also include the PostgreSQL JDBC
-dependency.
 
 ## 9. Important Notes for Developers
 
--   The PostgreSQL database is hosted locally by default.
--   Each developer must create their own `library_db` database.
--   The database password must be configured through the `DB_PASSWORD`
-    environment variable.
--   The database itself is not included in the GitHub repository;
-    `schema.sql` provides the instructions to create its tables.
--   The `target/` directory contains generated Maven build files and
-    should not be committed.
--   Database credentials and other secrets must never be uploaded to
-    GitHub.
--   The project requires a running PostgreSQL server before the
-    application can connect successfully.
--   The setup instructions assume the PostgreSQL account is named
-    `postgres`; adjust the commands if a different account is used.
+
 
 ## 10. Conclusion
 
