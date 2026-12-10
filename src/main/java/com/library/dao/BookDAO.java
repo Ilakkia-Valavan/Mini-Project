@@ -1,4 +1,4 @@
-//BookDAO.java
+
 package com.library.dao;
 
 import java.sql.Connection;
@@ -8,35 +8,42 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.library.database.DatabaseConnection;
+import javax.sql.DataSource;
+
+import org.springframework.stereotype.Repository;
+
 import com.library.model.Book;
 
+@Repository
 public class BookDAO {
+
+    // Spring-managed database connection pool
+    private final DataSource dataSource;
+
+    // Constructor injection
+    public BookDAO(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
     // Add a book to the database
     public void addBook(Book book) throws SQLException {
 
         String sql = "INSERT INTO books (isbn, title, author, year, available) "
-        + "VALUES (?, ?, ?, ?, ?)";
-        try (Connection connection =
-                     DatabaseConnection.getConnection();
+                + "VALUES (?, ?, ?, ?, ?)";
 
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
 
-            // Set the values for each placeholder
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
             statement.setString(1, book.getIsbn());
             statement.setString(2, book.getTitle());
             statement.setString(3, book.getAuthor());
             statement.setInt(4, book.getYear());
             statement.setBoolean(5, book.isAvailable());
 
-            // Execute the INSERT statement
             statement.executeUpdate();
-
         }
     }
-
 
     // Retrieve all books from the database
     public List<Book> getAllBooks() throws SQLException {
@@ -45,18 +52,14 @@ public class BookDAO {
 
         String sql = "SELECT * FROM books";
 
-        try (Connection connection =
-                    DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
 
-            PreparedStatement statement =
-                    connection.prepareStatement(sql);
+             PreparedStatement statement = connection.prepareStatement(sql);
 
-            ResultSet resultSet = statement.executeQuery()) {
+             ResultSet resultSet = statement.executeQuery()) {
 
-            // Process each database record
             while (resultSet.next()) {
 
-                // Create a Book object from the database record
                 Book book = new Book(
                         resultSet.getString("title"),
                         resultSet.getString("author"),
@@ -64,12 +67,10 @@ public class BookDAO {
                         resultSet.getString("isbn")
                 );
 
-                // Restore the availability status
                 book.setAvailable(
                         resultSet.getBoolean("available")
                 );
 
-                // Add the book to our Java list
                 books.add(book);
             }
         }
@@ -77,12 +78,14 @@ public class BookDAO {
         return books;
     }
 
+    // Retrieve a book using its ISBN
     public Book getBookByISBN(String isbn) throws SQLException {
 
         String sql = "SELECT * FROM books WHERE isbn = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+
+             PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, isbn);
 
@@ -97,7 +100,9 @@ public class BookDAO {
                             resultSet.getString("isbn")
                     );
 
-                    book.setAvailable(resultSet.getBoolean("available"));
+                    book.setAvailable(
+                            resultSet.getBoolean("available")
+                    );
 
                     return book;
                 }
@@ -107,12 +112,14 @@ public class BookDAO {
         return null;
     }
 
+    // Remove a book using its ISBN
     public boolean removeBook(String isbn) throws SQLException {
 
         String sql = "DELETE FROM books WHERE isbn = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
-            PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = dataSource.getConnection();
+
+             PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, isbn);
 
@@ -121,5 +128,4 @@ public class BookDAO {
             return rowsAffected > 0;
         }
     }
-
 }

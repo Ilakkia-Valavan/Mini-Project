@@ -1,4 +1,3 @@
-//ReportDAO.java
 
 package com.library.dao;
 
@@ -9,10 +8,21 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.library.database.DatabaseConnection;
+import javax.sql.DataSource;
 
+import org.springframework.stereotype.Repository;
+
+@Repository
 public class ReportDAO {
 
+    private final DataSource dataSource;
+
+    // Constructor injection
+    public ReportDAO(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    // Retrieve the library summary from the database
     public Map<String, Integer> getLibrarySummary() throws SQLException {
 
         String sql = "SELECT "
@@ -40,11 +50,11 @@ public class ReportDAO {
         Map<String, Integer> report = new HashMap<>();
 
         try (
-            Connection connection = DatabaseConnection.getConnection();
+                Connection connection = dataSource.getConnection();
 
-            PreparedStatement statement = connection.prepareStatement(sql);
+                PreparedStatement statement = connection.prepareStatement(sql);
 
-            ResultSet resultSet = statement.executeQuery()
+                ResultSet resultSet = statement.executeQuery()
         ) {
 
             if (resultSet.next()) {

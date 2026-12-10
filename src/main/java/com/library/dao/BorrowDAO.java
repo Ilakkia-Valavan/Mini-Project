@@ -1,4 +1,4 @@
-//BorrowDAO.java
+
 package com.library.dao;
 
 import java.sql.Connection;
@@ -10,15 +10,25 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.library.database.DatabaseConnection;
+import javax.sql.DataSource;
+
+import org.springframework.stereotype.Repository;
+
 import com.library.exception.BookNotAvailableException;
 import com.library.exception.BookNotFoundException;
 import com.library.exception.BorrowLimitExceededException;
 import com.library.model.Book;
 import com.library.model.BorrowedBook;
 
+@Repository
 public class BorrowDAO {
 
+    private final DataSource dataSource;
+
+    // Constructor injection
+    public BorrowDAO(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
     // Borrow a book for a registered member
     public void borrowBook(String memberId, String isbn)
@@ -39,7 +49,7 @@ public class BorrowDAO {
         String updateBookSQL =
                 "UPDATE books SET available = FALSE WHERE isbn = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = dataSource.getConnection()) {
 
             // Start the transaction
             connection.setAutoCommit(false);
@@ -125,7 +135,7 @@ public class BorrowDAO {
 
                     int rowsAffected = statement.executeUpdate();
 
-                     if (rowsAffected != 1) {
+                    if (rowsAffected != 1) {
                         throw new SQLException(
                                 "Could not update book availability."
                         );
@@ -145,7 +155,6 @@ public class BorrowDAO {
             }
         }
     }
-
 
     // Return a borrowed book
     public void returnBook(String memberId, String isbn)
@@ -168,7 +177,7 @@ public class BorrowDAO {
         String updateBookSQL =
                 "UPDATE books SET available = TRUE WHERE isbn = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = dataSource.getConnection()) {
 
             // Start the transaction
             connection.setAutoCommit(false);
@@ -268,7 +277,6 @@ public class BorrowDAO {
         }
     }
 
-
     // Retrieve all books borrowed by a particular member
     public List<Book> getBorrowedBooksByMember(String memberId)
             throws SQLException {
@@ -282,15 +290,13 @@ public class BorrowDAO {
                 + "ON books.isbn = borrowed_books.isbn "
                 + "WHERE borrowed_books.member_id = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            // Set the member ID in the SQL query
             statement.setString(1, memberId);
 
             try (ResultSet resultSet = statement.executeQuery()) {
 
-                // Process every matching book
                 while (resultSet.next()) {
 
                     Book book = new Book(
@@ -300,7 +306,6 @@ public class BorrowDAO {
                             resultSet.getString("isbn")
                     );
 
-                    // Borrowed books are unavailable
                     book.setAvailable(resultSet.getBoolean("available"));
 
                     borrowedBooks.add(book);
@@ -310,7 +315,6 @@ public class BorrowDAO {
 
         return borrowedBooks;
     }
-
 
     // Retrieve all currently borrowed books in the library
     public List<BorrowedBook> getAllBorrowedBooks() throws SQLException {
@@ -332,7 +336,7 @@ public class BorrowDAO {
                 + "JOIN books b ON bb.isbn = b.isbn "
                 + "ORDER BY bb.borrowed_at DESC";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
 
@@ -341,6 +345,7 @@ public class BorrowDAO {
                 Timestamp timestamp =
                         resultSet.getTimestamp("borrowed_at");
 
+                // Convert timestamp to LocalDateTime if it is not null
                 LocalDateTime borrowedAt =
                         timestamp != null ? timestamp.toLocalDateTime() : null;
 
@@ -362,14 +367,13 @@ public class BorrowDAO {
         return borrowedBooks;
     }
 
-
     // Retrieve the number of books currently borrowed by a member
     public int getBorrowedBookCount(String memberId) throws SQLException {
 
         String sql =
                 "SELECT COUNT(*) FROM borrowed_books WHERE member_id = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, memberId);
@@ -384,10 +388,4 @@ public class BorrowDAO {
 
         return 0;
     }
-
-
-
-
-
-
 }

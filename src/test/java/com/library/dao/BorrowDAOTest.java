@@ -7,6 +7,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,7 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.library.database.DatabaseConnection;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
 import com.library.exception.BookNotAvailableException;
 import com.library.exception.BookNotFoundException;
 import com.library.exception.BorrowLimitExceededException;
@@ -24,11 +28,20 @@ import com.library.model.Book;
 import com.library.model.BorrowedBook;
 import com.library.model.Member;
 
+@SpringBootTest
 class BorrowDAOTest {
 
+    @Autowired
     private BorrowDAO borrowDAO;
+
+    @Autowired
     private BookDAO bookDAO;
+
+    @Autowired
     private MemberDAO memberDAO;
+
+    @Autowired
+    private DataSource dataSource;
 
     private static final String MEMBER_1 = "TEST-BORROW-M001";
     private static final String MEMBER_2 = "TEST-BORROW-M002";
@@ -40,11 +53,6 @@ class BorrowDAOTest {
 
     @BeforeEach
     void setUp() throws SQLException {
-
-        borrowDAO = new BorrowDAO();
-        bookDAO = new BookDAO();
-        memberDAO = new MemberDAO();
-
         cleanUpTestData();
     }
 
@@ -56,7 +64,7 @@ class BorrowDAOTest {
     // Clean up only records created by these tests
     private void cleanUpTestData() throws SQLException {
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "DELETE FROM borrowed_books "
                      + "WHERE member_id IN (?, ?) "
@@ -72,7 +80,7 @@ class BorrowDAOTest {
             statement.executeUpdate();
         }
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "DELETE FROM books WHERE isbn IN (?, ?, ?, ?)")) {
 
@@ -84,7 +92,7 @@ class BorrowDAOTest {
             statement.executeUpdate();
         }
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "DELETE FROM members WHERE member_id IN (?, ?)")) {
 
@@ -135,7 +143,7 @@ class BorrowDAOTest {
         assertFalse(borrowedBook.isAvailable());
 
         // Verify the borrowing record exists
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT * FROM borrowed_books "
                      + "WHERE member_id = ? AND isbn = ?")) {
@@ -227,7 +235,7 @@ class BorrowDAOTest {
         assertFalse(book.isAvailable());
     }
 
-
+    // TEST 7: Successfully return a borrowed book
     @Test
     void testReturnBook() throws Exception {
 
@@ -247,7 +255,7 @@ class BorrowDAOTest {
         assertTrue(returnedBook.isAvailable());
 
         // Verify that the borrowing record was deleted
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT * FROM borrowed_books "
                      + "WHERE member_id = ? AND isbn = ?")) {
@@ -261,7 +269,7 @@ class BorrowDAOTest {
         }
     }
 
-
+    // TEST 8: Attempt to return a book that was not borrowed
     @Test
     void testReturnBookWhenBookWasNotBorrowed() throws Exception {
 
@@ -272,7 +280,7 @@ class BorrowDAOTest {
                 () -> borrowDAO.returnBook(MEMBER_1, ISBN_1));
     }
 
-
+    // TEST 9: Attempt to return a nonexistent book
     @Test
     void testReturnBookWhenBookDoesNotExist() throws Exception {
 
@@ -282,7 +290,7 @@ class BorrowDAOTest {
                 () -> borrowDAO.returnBook(MEMBER_1, "INVALID-ISBN"));
     }
 
-
+    // TEST 10: Attempt to return a book using a nonexistent member
     @Test
     void testReturnBookWhenMemberDoesNotExist() throws Exception {
 
@@ -290,7 +298,7 @@ class BorrowDAOTest {
                 () -> borrowDAO.returnBook("INVALID-MEMBER", ISBN_1));
     }
 
-
+    // TEST 11: Retrieve all borrowed books
     @Test
     void testGetAllBorrowedBooks() throws Exception {
 
@@ -314,7 +322,7 @@ class BorrowDAOTest {
         assertEquals(2, borrowedBooks.size());
     }
 
-
+    // TEST 12: Verify borrowed book details
     @Test
     void testGetAllBorrowedBooksContainsCorrectDetails() throws Exception {
 
@@ -342,7 +350,7 @@ class BorrowDAOTest {
         assertNotNull(borrowedBook.getBorrowedAt());
     }
 
-
+    // TEST 13: Retrieve borrowed books when none exist
     @Test
     void testGetAllBorrowedBooksWhenNoneExist() throws Exception {
 
@@ -353,7 +361,7 @@ class BorrowDAOTest {
         assertTrue(borrowedBooks.isEmpty());
     }
 
-
+    // TEST 14: Returned books should not appear in borrowed books
     @Test
     void testReturnedBookIsExcludedFromAllBorrowedBooks() throws Exception {
 
@@ -379,7 +387,7 @@ class BorrowDAOTest {
         assertEquals("Test Java Book", borrowedBooks.get(0).getTitle());
     }
 
-
+    // TEST 15: Retrieve the number of borrowed books
     @Test
     void testGetBorrowedBookCount() throws Exception {
 
@@ -392,14 +400,13 @@ class BorrowDAOTest {
         borrowDAO.borrowBook(MEMBER_1, ISBN_1);
         borrowDAO.borrowBook(MEMBER_1, ISBN_2);
 
-        // Retrieve the borrowing count
         int borrowedCount =
                 borrowDAO.getBorrowedBookCount(MEMBER_1);
 
         assertEquals(2, borrowedCount);
     }
 
-
+    // TEST 16: Count when one book is borrowed
     @Test
     void testGetBorrowedBookCountWhenOneBookIsBorrowed()
             throws Exception {
@@ -415,7 +422,7 @@ class BorrowDAOTest {
         assertEquals(1, borrowedCount);
     }
 
-
+    // TEST 17: Count when no books are borrowed
     @Test
     void testGetBorrowedBookCountWhenNoBooksAreBorrowed()
             throws Exception {
@@ -428,7 +435,7 @@ class BorrowDAOTest {
         assertEquals(0, borrowedCount);
     }
 
-
+    // TEST 18: Verify count after returning a book
     @Test
     void testGetBorrowedBookCountAfterReturningBook()
             throws Exception {
@@ -453,16 +460,4 @@ class BorrowDAOTest {
         assertEquals(1,
                 borrowDAO.getBorrowedBookCount(MEMBER_1));
     }
-
-
-
-
-
-
-
-
-
-
-
-
 }

@@ -1,4 +1,3 @@
-
 package com.library.service;
 
 import java.sql.SQLException;
@@ -17,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
 import com.library.dao.BookDAO;
 import com.library.dao.BorrowDAO;
 import com.library.dao.MemberDAO;
@@ -26,12 +28,19 @@ import com.library.exception.BorrowLimitExceededException;
 import com.library.model.Book;
 import com.library.model.Member;
 
+@SpringBootTest
 class LibraryServiceTest {
 
+    @Autowired
     private LibraryService libraryService;
 
+    @Autowired
     private BookDAO bookDAO;
+
+    @Autowired
     private MemberDAO memberDAO;
+
+    @Autowired
     private BorrowDAO borrowDAO;
 
     private List<String> createdBookIsbns;
@@ -43,12 +52,6 @@ class LibraryServiceTest {
 
     @BeforeEach
     void setUp() {
-
-        libraryService = new LibraryService();
-
-        bookDAO = new BookDAO();
-        memberDAO = new MemberDAO();
-        borrowDAO = new BorrowDAO();
 
         createdBookIsbns = new ArrayList<>();
         registeredMemberIds = new ArrayList<>();
@@ -182,8 +185,12 @@ class LibraryServiceTest {
 
         List<Book> books = libraryService.listBooks();
 
-        assertEquals(1, books.size());
-        assertEquals("Effective Java", books.get(0).getTitle());
+        List<Book> testBooks = books.stream()
+                .filter(book -> createdBookIsbns.contains(book.getIsbn()))
+                .toList();
+
+        assertEquals(1, testBooks.size());
+        assertEquals("Effective Java", testBooks.get(0).getTitle());
     }
 
     // 2. Test adding a book with duplicate ISBN
@@ -254,15 +261,18 @@ class LibraryServiceTest {
 
         List<Book> books = libraryService.listBooks();
 
-        assertEquals(2, books.size());
+        List<Book> testBooks = books.stream()
+                .filter(book -> createdBookIsbns.contains(book.getIsbn()))
+                .toList();
+
+        assertEquals(2, testBooks.size());
     }
 
     // 8. Test listing books when library is empty
     @Test
     void testListBooksWhenEmpty() throws SQLException {
 
-        // This test uses a dedicated test ISBN.
-        // We verify that this ISBN does not exist.
+        // Verify that a specific test ISBN does not exist.
         assertNull(bookDAO.getBookByISBN("T" + testSuffix + "99"));
     }
 
@@ -381,7 +391,11 @@ class LibraryServiceTest {
 
         List<Member> members = libraryService.listMembers();
 
-        assertEquals(2, members.size());
+        List<Member> testMembers = members.stream()
+                .filter(member -> registeredMemberIds.contains(member.getMemberId()))
+                .toList();
+
+        assertEquals(2, testMembers.size());
     }
 
     // 17. Test borrowing a book
@@ -592,8 +606,12 @@ class LibraryServiceTest {
         List<Book> availableBooks =
                 libraryService.getAvailableBooks();
 
-        assertEquals(1, availableBooks.size());
-        assertEquals(isbn2, availableBooks.get(0).getIsbn());
+        List<Book> testAvailableBooks = availableBooks.stream()
+                .filter(book -> createdBookIsbns.contains(book.getIsbn()))
+                .toList();
+
+        assertEquals(1, testAvailableBooks.size());
+        assertEquals(isbn2, testAvailableBooks.get(0).getIsbn());
     }
 
     // 26. Test getting borrowed books
@@ -616,8 +634,12 @@ class LibraryServiceTest {
         List<Book> borrowedBooks =
                 libraryService.getBorrowedBooks();
 
-        assertEquals(1, borrowedBooks.size());
-        assertEquals(isbn1, borrowedBooks.get(0).getIsbn());
+        List<Book> testBorrowedBooks = borrowedBooks.stream()
+                .filter(book -> createdBookIsbns.contains(book.getIsbn()))
+                .toList();
+
+        assertEquals(1, testBorrowedBooks.size());
+        assertEquals(isbn1, testBorrowedBooks.get(0).getIsbn());
     }
 
     // 27. Test generating the library report

@@ -7,57 +7,71 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 
+import javax.sql.DataSource;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
-import com.library.database.DatabaseConnection;
 import com.library.model.Member;
 
+@SpringBootTest
 class MemberDAOTest {
 
+    @Autowired
     private MemberDAO memberDAO;
 
-    
+    @Autowired
+    private DataSource dataSource;
+
+    private static final String TEST_MEMBER_1 = "TEST-M001";
+    private static final String TEST_MEMBER_2 = "TEST-M002";
+
     @BeforeEach
     void setUp() throws SQLException {
 
-        memberDAO = new MemberDAO();
-
         // Delete borrowing records for our test members
-        try (Connection connection = DatabaseConnection.getConnection();
-            PreparedStatement statement = connection.prepareStatement(
-                    "DELETE FROM borrowed_books WHERE member_id IN (?, ?)")) {
+        String deleteBorrowedBooksSQL =
+                "DELETE FROM borrowed_books WHERE member_id IN (?, ?)";
 
-            statement.setString(1, "TEST-M001");
-            statement.setString(2, "TEST-M002");
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement =
+                     connection.prepareStatement(deleteBorrowedBooksSQL)) {
+
+            statement.setString(1, TEST_MEMBER_1);
+            statement.setString(2, TEST_MEMBER_2);
 
             statement.executeUpdate();
         }
 
         // Delete our test members
-        try (Connection connection = DatabaseConnection.getConnection();
-            PreparedStatement statement = connection.prepareStatement(
-                    "DELETE FROM members WHERE member_id IN (?, ?)")) {
+        String deleteMembersSQL =
+                "DELETE FROM members WHERE member_id IN (?, ?)";
 
-            statement.setString(1, "TEST-M001");
-            statement.setString(2, "TEST-M002");
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement =
+                     connection.prepareStatement(deleteMembersSQL)) {
+
+            statement.setString(1, TEST_MEMBER_1);
+            statement.setString(2, TEST_MEMBER_2);
 
             statement.executeUpdate();
         }
     }
-
 
     @Test
     void testAddMember() throws SQLException {
 
         Member member = new Member(
                 "John Smith",
-                "TEST-M001",
+                TEST_MEMBER_1,
                 "john@example.com"
         );
 
@@ -65,40 +79,45 @@ class MemberDAOTest {
 
         String sql = "SELECT * FROM members WHERE member_id = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, "TEST-M001");
+            statement.setString(1, TEST_MEMBER_1);
 
             try (ResultSet resultSet = statement.executeQuery()) {
 
                 assertTrue(resultSet.next());
 
-                assertEquals("TEST-M001",
-                        resultSet.getString("member_id"));
+                assertEquals(
+                        TEST_MEMBER_1,
+                        resultSet.getString("member_id")
+                );
 
-                assertEquals("John Smith",
-                        resultSet.getString("name"));
+                assertEquals(
+                        "John Smith",
+                        resultSet.getString("name")
+                );
 
-                assertEquals("john@example.com",
-                        resultSet.getString("email"));
+                assertEquals(
+                        "john@example.com",
+                        resultSet.getString("email")
+                );
             }
         }
     }
-
 
     @Test
     void testGetAllMembers() throws SQLException {
 
         Member member1 = new Member(
                 "John Smith",
-                "TEST-M001",
+                TEST_MEMBER_1,
                 "john@example.com"
         );
 
         Member member2 = new Member(
                 "Sarah Lee",
-                "TEST-M002",
+                TEST_MEMBER_2,
                 "sarah@example.com"
         );
 
@@ -110,34 +129,32 @@ class MemberDAOTest {
         assertEquals(2, members.size());
 
         assertTrue(members.stream().anyMatch(member ->
-                member.getMemberId().equals("TEST-M001")));
+                member.getMemberId().equals(TEST_MEMBER_1)));
 
         assertTrue(members.stream().anyMatch(member ->
-                member.getMemberId().equals("TEST-M002")));
+                member.getMemberId().equals(TEST_MEMBER_2)));
     }
-
 
     @Test
     void testGetMemberByID() throws SQLException {
 
         Member member = new Member(
                 "John Smith",
-                "TEST-M001",
+                TEST_MEMBER_1,
                 "john@example.com"
         );
 
         memberDAO.addMember(member);
 
         Member retrievedMember =
-                memberDAO.getMemberByID("TEST-M001");
+                memberDAO.getMemberByID(TEST_MEMBER_1);
 
         assertNotNull(retrievedMember);
 
         assertEquals("John Smith", retrievedMember.getName());
-        assertEquals("TEST-M001", retrievedMember.getMemberId());
+        assertEquals(TEST_MEMBER_1, retrievedMember.getMemberId());
         assertEquals("john@example.com", retrievedMember.getEmail());
     }
-
 
     @Test
     void testGetMemberByIDWhenMemberDoesNotExist() throws SQLException {
@@ -148,28 +165,26 @@ class MemberDAOTest {
         assertNull(retrievedMember);
     }
 
-
     @Test
     void testRemoveMember() throws SQLException {
 
         Member member = new Member(
                 "John Smith",
-                "TEST-M001",
+                TEST_MEMBER_1,
                 "john@example.com"
         );
 
         memberDAO.addMember(member);
 
-        boolean result = memberDAO.removeMember("TEST-M001");
+        boolean result = memberDAO.removeMember(TEST_MEMBER_1);
 
         assertTrue(result);
 
         Member retrievedMember =
-                memberDAO.getMemberByID("TEST-M001");
+                memberDAO.getMemberByID(TEST_MEMBER_1);
 
         assertNull(retrievedMember);
     }
-
 
     @Test
     void testRemoveMemberWhenMemberDoesNotExist() throws SQLException {
@@ -178,9 +193,4 @@ class MemberDAOTest {
 
         assertFalse(result);
     }
-
-
-
-
-
 }

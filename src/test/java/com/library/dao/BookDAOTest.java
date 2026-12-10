@@ -2,43 +2,67 @@
 package com.library.dao;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+
+import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
-import com.library.database.DatabaseConnection;
 import com.library.model.Book;
 
+@SpringBootTest
 class BookDAOTest {
 
+    @Autowired
     private BookDAO bookDAO;
+
+    @Autowired
+    private DataSource dataSource;
+
+    private static final String TEST_ISBN_1 = "9780134685991";
+    private static final String TEST_ISBN_2 = "9780596009205";
 
     @BeforeEach
     void setUp() throws SQLException {
 
-        bookDAO = new BookDAO();
+        // Remove only the test records, not the entire library database
+        String deleteBorrowedBooksSQL =
+                "DELETE FROM borrowed_books WHERE isbn IN (?, ?)";
 
-        // Clear the test table before each test
-        try (Connection connection =
-                     DatabaseConnection.getConnection();
-             Statement statement = connection.createStatement()) {
+        String deleteBooksSQL =
+                "DELETE FROM books WHERE isbn IN (?, ?)";
 
-            statement.executeUpdate(
-                    "DELETE FROM borrowed_books"
-            );
+        try (Connection connection = dataSource.getConnection()) {
 
-            statement.executeUpdate(
-                    "DELETE FROM books"
-            );
+            try (PreparedStatement statement =
+                         connection.prepareStatement(deleteBorrowedBooksSQL)) {
+
+                statement.setString(1, TEST_ISBN_1);
+                statement.setString(2, TEST_ISBN_2);
+
+                statement.executeUpdate();
+            }
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(deleteBooksSQL)) {
+
+                statement.setString(1, TEST_ISBN_1);
+                statement.setString(2, TEST_ISBN_2);
+
+                statement.executeUpdate();
+            }
         }
     }
 
@@ -49,27 +73,29 @@ class BookDAOTest {
                 "Effective Java",
                 "Joshua Bloch",
                 2018,
-                "9780134685991"
+                TEST_ISBN_1
         );
 
         bookDAO.addBook(book);
 
-        try (Connection connection =
-                    DatabaseConnection.getConnection();
-            Statement statement = connection.createStatement();
-           ResultSet resultSet = statement.executeQuery(
-        "SELECT * FROM books WHERE isbn = '9780134685991'"
-            )) {
+        String sql = "SELECT * FROM books WHERE isbn = ?";
 
-            assertTrue(resultSet.next());
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            assertEquals(
-                    "Effective Java",
-                    resultSet.getString("title")
-            );
+            statement.setString(1, TEST_ISBN_1);
+
+            try (var resultSet = statement.executeQuery()) {
+
+                assertTrue(resultSet.next());
+
+                assertEquals(
+                        "Effective Java",
+                        resultSet.getString("title")
+                );
+            }
         }
     }
-
 
     @Test
     void testGetAllBooks() throws SQLException {
@@ -79,14 +105,14 @@ class BookDAOTest {
                 "Effective Java",
                 "Joshua Bloch",
                 2018,
-                "9780134685991"
+                TEST_ISBN_1
         );
 
         Book book2 = new Book(
                 "Head First Java",
                 "Kathy Sierra",
                 2005,
-                "9780596009205"
+                TEST_ISBN_2
         );
 
         bookDAO.addBook(book1);
@@ -98,17 +124,17 @@ class BookDAOTest {
         // Verify the results
         assertEquals(2, books.size());
 
-        assertEquals(
-                "Effective Java",
-                books.get(0).getTitle()
+        assertTrue(
+                books.stream().anyMatch(
+                        book -> book.getTitle().equals("Effective Java")
+                )
         );
 
-        assertEquals(
-                "Head First Java",
-                books.get(1).getTitle()
+        assertTrue(
+                books.stream().anyMatch(
+                        book -> book.getTitle().equals("Head First Java")
+                )
         );
-
-        
     }
 
     @Test
@@ -118,18 +144,18 @@ class BookDAOTest {
                 "Effective Java",
                 "Joshua Bloch",
                 2018,
-                "9780134685991"
+                TEST_ISBN_1
         );
 
         bookDAO.addBook(book);
 
-        Book retrievedBook = bookDAO.getBookByISBN("9780134685991");
+        Book retrievedBook = bookDAO.getBookByISBN(TEST_ISBN_1);
 
         assertNotNull(retrievedBook);
         assertEquals("Effective Java", retrievedBook.getTitle());
         assertEquals("Joshua Bloch", retrievedBook.getAuthor());
         assertEquals(2018, retrievedBook.getYear());
-        assertEquals("9780134685991", retrievedBook.getIsbn());
+        assertEquals(TEST_ISBN_1, retrievedBook.getIsbn());
         assertTrue(retrievedBook.isAvailable());
     }
 
@@ -148,16 +174,16 @@ class BookDAOTest {
                 "Effective Java",
                 "Joshua Bloch",
                 2018,
-                "9780134685991"
+                TEST_ISBN_1
         );
 
         bookDAO.addBook(book);
 
-        boolean result = bookDAO.removeBook("9780134685991");
+        boolean result = bookDAO.removeBook(TEST_ISBN_1);
 
         assertTrue(result);
 
-        Book retrievedBook = bookDAO.getBookByISBN("9780134685991");
+        Book retrievedBook = bookDAO.getBookByISBN(TEST_ISBN_1);
 
         assertNull(retrievedBook);
     }
@@ -169,5 +195,4 @@ class BookDAOTest {
 
         assertFalse(result);
     }
-
 }

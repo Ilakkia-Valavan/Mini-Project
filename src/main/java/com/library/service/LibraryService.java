@@ -13,18 +13,28 @@ import com.library.exception.BorrowLimitExceededException;
 import com.library.model.Book;
 import com.library.model.Member;
 
+import org.springframework.stereotype.Service;
+
+
+@Service
 public class LibraryService {
 
-    private BookDAO bookDAO;
-    private MemberDAO memberDAO;
-    private BorrowDAO borrowDAO;
-    private ReportDAO reportDAO;
+    private final BookDAO bookDAO;
+    private final MemberDAO memberDAO;
+    private final BorrowDAO borrowDAO;
+    private final ReportDAO reportDAO;
 
-    public LibraryService() {
-        this.bookDAO = new BookDAO();
-        this.memberDAO = new MemberDAO();
-        this.borrowDAO = new BorrowDAO();
-        this.reportDAO = new ReportDAO();
+    // Constructor injection
+    public LibraryService(
+            BookDAO bookDAO,
+            MemberDAO memberDAO,
+            BorrowDAO borrowDAO,
+            ReportDAO reportDAO) {
+
+        this.bookDAO = bookDAO;
+        this.memberDAO = memberDAO;
+        this.borrowDAO = borrowDAO;
+        this.reportDAO = reportDAO;
     }
 
     // 1. Add a book
@@ -77,6 +87,20 @@ public class LibraryService {
     public List<Book> listBooks() throws SQLException {
 
         return bookDAO.getAllBooks();
+    }
+
+    // Get a book by ISBN
+    public Book getBookByISBN(String isbn) throws SQLException {
+
+        Book book = bookDAO.getBookByISBN(isbn);
+
+        if (book == null) {
+            throw new BookNotFoundException(
+                    "No book found with ISBN: " + isbn
+            );
+        }
+
+        return book;
     }
 
     // 3. Search for books by title
@@ -138,6 +162,33 @@ public class LibraryService {
         return memberDAO.getAllMembers();
     }
 
+    // Get a member by their member ID
+    public Member getMemberByID(String memberId) throws SQLException {
+        Member member = memberDAO.getMemberByID(memberId);
+
+        if (member == null) {
+            throw new IllegalArgumentException(
+                    "No member found with ID: " + memberId
+            );
+        }
+
+        return member;
+    }
+
+    // Remove a member by their member ID
+    public boolean removeMember(String memberId) throws SQLException {
+
+        Member member = memberDAO.getMemberByID(memberId);
+
+        if (member == null) {
+            throw new IllegalArgumentException(
+                    "No member found with ID: " + memberId
+            );
+        }
+
+        return memberDAO.removeMember(memberId);
+    }
+
 
     // 3. Borrow a book
     public void borrowBook(String memberId, String isbn)
@@ -146,7 +197,7 @@ public class LibraryService {
         // Delegate the borrowing operation to BorrowDAO
         borrowDAO.borrowBook(memberId, isbn);
 
-        //System.out.println("Book borrowed successfully!");
+        // System.out.println("Book borrowed successfully!");
     }
 
 
@@ -188,44 +239,14 @@ public class LibraryService {
 
 
     // Generate a library summary
-    public void generateLibraryReport() throws SQLException {
+    public Map<String, Integer> generateLibraryReport() throws SQLException {
 
         // Retrieve library statistics from PostgreSQL
         Map<String, Integer> report =
                 reportDAO.getLibrarySummary();
 
-        // Display the report
-        System.out.println("\n===== LIBRARY REPORT =====");
-
-        System.out.println(
-                "Total books: " + report.get("total_books")
-        );
-
-        System.out.println(
-                "Available books: " + report.get("available_books")
-        );
-
-        System.out.println(
-                "Borrowed books: " + report.get("borrowed_books")
-        );
-
-        System.out.println(
-                "Total members: " + report.get("total_members")
-        );
-
-        System.out.println(
-                "Members with borrowed books: "
-                + report.get("members_with_borrowed_books")
-        );
-
-        System.out.println(
-                "Members without borrowed books: "
-                + report.get("members_without_borrowed_books")
-        );
-
-        System.out.println("==========================");
+        return report;
     }
-
 
 
 }

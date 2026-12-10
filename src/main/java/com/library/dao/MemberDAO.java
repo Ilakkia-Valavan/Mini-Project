@@ -1,4 +1,4 @@
-//MemberDAO.java
+
 package com.library.dao;
 
 import java.sql.Connection;
@@ -8,16 +8,29 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.library.database.DatabaseConnection;
+import javax.sql.DataSource;
+
+import org.springframework.stereotype.Repository;
+
 import com.library.model.Member;
 
+@Repository
 public class MemberDAO {
 
+    private final DataSource dataSource;
+
+    // Constructor injection
+    public MemberDAO(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    // Add a new member to the database
     public void addMember(Member member) throws SQLException {
+
         String sql = "INSERT INTO members (member_id, name, email) "
                 + "VALUES (?, ?, ?)";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, member.getMemberId());
@@ -28,7 +41,6 @@ public class MemberDAO {
         }
     }
 
-
     // Retrieve all members from the database
     public List<Member> getAllMembers() throws SQLException {
 
@@ -36,7 +48,7 @@ public class MemberDAO {
 
         String sql = "SELECT * FROM members";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
 
@@ -55,13 +67,12 @@ public class MemberDAO {
         return members;
     }
 
-
     // Retrieve one member using their member ID
     public Member getMemberByID(String memberId) throws SQLException {
 
         String sql = "SELECT * FROM members WHERE member_id = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, memberId);
@@ -84,11 +95,12 @@ public class MemberDAO {
         return null;
     }
 
+    // Remove a member from the database
     public boolean removeMember(String memberId) throws SQLException {
 
         String sql = "DELETE FROM members WHERE member_id = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, memberId);
@@ -98,7 +110,4 @@ public class MemberDAO {
             return rowsAffected > 0;
         }
     }
-
-
-    
 }

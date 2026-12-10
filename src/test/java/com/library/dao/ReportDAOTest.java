@@ -6,6 +6,8 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Map;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -13,11 +15,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.library.database.DatabaseConnection;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
+@SpringBootTest
 public class ReportDAOTest {
 
+    @Autowired
     private ReportDAO reportDAO;
+
+    @Autowired
+    private DataSource dataSource;
 
     private static final String TEST_MEMBER_1 =
             "TEST-REPORT-M001";
@@ -34,8 +42,6 @@ public class ReportDAOTest {
     @BeforeEach
     void setUp() throws SQLException {
 
-        reportDAO = new ReportDAO();
-
         cleanUpTestData();
     }
 
@@ -47,22 +53,15 @@ public class ReportDAOTest {
 
     private void cleanUpTestData() throws SQLException {
 
-        try (
-            Connection connection =
-                    DatabaseConnection.getConnection()
-        ) {
+        try (Connection connection = dataSource.getConnection()) {
 
             String deleteBorrowedBooks =
                     "DELETE FROM borrowed_books "
                     + "WHERE member_id IN (?, ?) "
                     + "OR isbn IN (?, ?)";
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(
-                                deleteBorrowedBooks
-                        )
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(deleteBorrowedBooks)) {
 
                 statement.setString(1, TEST_MEMBER_1);
                 statement.setString(2, TEST_MEMBER_2);
@@ -73,13 +72,10 @@ public class ReportDAOTest {
             }
 
             String deleteBooks =
-                    "DELETE FROM books "
-                    + "WHERE isbn IN (?, ?)";
+                    "DELETE FROM books WHERE isbn IN (?, ?)";
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(deleteBooks)
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(deleteBooks)) {
 
                 statement.setString(1, TEST_ISBN_1);
                 statement.setString(2, TEST_ISBN_2);
@@ -88,13 +84,10 @@ public class ReportDAOTest {
             }
 
             String deleteMembers =
-                    "DELETE FROM members "
-                    + "WHERE member_id IN (?, ?)";
+                    "DELETE FROM members WHERE member_id IN (?, ?)";
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(deleteMembers)
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(deleteMembers)) {
 
                 statement.setString(1, TEST_MEMBER_1);
                 statement.setString(2, TEST_MEMBER_2);
@@ -106,10 +99,7 @@ public class ReportDAOTest {
 
     private void insertTestData() throws SQLException {
 
-        try (
-            Connection connection =
-                    DatabaseConnection.getConnection()
-        ) {
+        try (Connection connection = dataSource.getConnection()) {
 
             // Insert an available book.
 
@@ -118,12 +108,8 @@ public class ReportDAOTest {
                     + "(isbn, title, author, year, available) "
                     + "VALUES (?, ?, ?, ?, ?)";
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(
-                                insertAvailableBook
-                        )
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(insertAvailableBook)) {
 
                 statement.setString(1, TEST_ISBN_1);
                 statement.setString(2, "Test Available Book");
@@ -136,12 +122,8 @@ public class ReportDAOTest {
 
             // Insert a borrowed book.
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(
-                                insertAvailableBook
-                        )
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(insertAvailableBook)) {
 
                 statement.setString(1, TEST_ISBN_2);
                 statement.setString(2, "Test Borrowed Book");
@@ -159,34 +141,24 @@ public class ReportDAOTest {
                     + "(member_id, name, email) "
                     + "VALUES (?, ?, ?)";
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(insertMember)
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(insertMember)) {
 
                 statement.setString(1, TEST_MEMBER_1);
                 statement.setString(2, "Report Test Member 1");
-                statement.setString(
-                        3,
-                        "reporttest1@example.com"
-                );
+                statement.setString(3, "reporttest1@example.com");
 
                 statement.executeUpdate();
             }
 
             // Insert the second member.
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(insertMember)
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(insertMember)) {
 
                 statement.setString(1, TEST_MEMBER_2);
                 statement.setString(2, "Report Test Member 2");
-                statement.setString(
-                        3,
-                        "reporttest2@example.com"
-                );
+                statement.setString(3, "reporttest2@example.com");
 
                 statement.executeUpdate();
             }
@@ -198,12 +170,8 @@ public class ReportDAOTest {
                     + "(member_id, isbn) "
                     + "VALUES (?, ?)";
 
-            try (
-                PreparedStatement statement =
-                        connection.prepareStatement(
-                                insertBorrowedBook
-                        )
-            ) {
+            try (PreparedStatement statement =
+                         connection.prepareStatement(insertBorrowedBook)) {
 
                 statement.setString(1, TEST_MEMBER_1);
                 statement.setString(2, TEST_ISBN_2);
@@ -229,15 +197,11 @@ public class ReportDAOTest {
         assertTrue(report.containsKey("total_members"));
 
         assertTrue(
-                report.containsKey(
-                        "members_with_borrowed_books"
-                )
+                report.containsKey("members_with_borrowed_books")
         );
 
         assertTrue(
-                report.containsKey(
-                        "members_without_borrowed_books"
-                )
+                report.containsKey("members_without_borrowed_books")
         );
     }
 
