@@ -1,8 +1,14 @@
+//Member.java
+
+
 package com.library.model;
 
 import java.util.HashSet;
 
+import com.library.exception.BorrowLimitExceededException;
+
 public class Member {
+
     private String name;
     private String memberId;
     private String email;
@@ -31,4 +37,22 @@ public class Member {
         return borrowedBooks;
     }
 
+    // Borrow a book
+    public boolean borrowBook(String isbn)
+            throws BorrowLimitExceededException {
+
+        if (borrowedBooks.size() >= 3) {
+            throw new BorrowLimitExceededException(
+                "You cannot borrow more than 3 books!"
+            );
+        }
+
+        return borrowedBooks.add(isbn);
+    }
+
+    // Return a book
+    public boolean returnBook(String isbn) {
+
+        return borrowedBooks.remove(isbn);
+    }
 }

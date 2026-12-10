@@ -1,105 +1,231 @@
 package com.library.service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
+
+import com.library.dao.BookDAO;
+import com.library.dao.BorrowDAO;
+import com.library.dao.MemberDAO;
+import com.library.dao.ReportDAO;
+import com.library.exception.BookNotFoundException;
+import com.library.exception.BorrowLimitExceededException;
 import com.library.model.Book;
 import com.library.model.Member;
 
 public class LibraryService {
-    //add, list, search, and remove books
-    //register members and list them
-    //let members borrow and return books (no more than 3 books at a time)
 
-    private HashMap<String, Book> books;
-    private List<Member> members;
+    private BookDAO bookDAO;
+    private MemberDAO memberDAO;
+    private BorrowDAO borrowDAO;
+    private ReportDAO reportDAO;
 
     public LibraryService() {
-        this.books = new HashMap<>();
-        this.members = new ArrayList<>();
+        this.bookDAO = new BookDAO();
+        this.memberDAO = new MemberDAO();
+        this.borrowDAO = new BorrowDAO();
+        this.reportDAO = new ReportDAO();
     }
 
-    //function to add books
-    public void addBook(Book book) {
-        books.put(book.getIsbn(), book);
+    // 1. Add a book
+    public void addBook(Book book) throws SQLException {
+
+        // Validate book title
+        if (book.getTitle() == null || book.getTitle().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Book title cannot be empty!"
+            );
+        }
+
+        // Validate author name
+        if (book.getAuthor() == null || book.getAuthor().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Author name cannot be empty!"
+            );
+        }
+
+        // Validate publication year
+        if (book.getYear() <= 0 ||
+                book.getYear() > java.time.Year.now().getValue()) {
+            throw new IllegalArgumentException(
+                    "Invalid publication year!"
+            );
+        }
+
+        // Validate ISBN
+        if (book.getIsbn() == null || book.getIsbn().isBlank()) {
+            throw new IllegalArgumentException(
+                    "ISBN cannot be empty!"
+            );
+        }
+
+        // Check for duplicate ISBN in the database
+        Book existingBook = bookDAO.getBookByISBN(book.getIsbn());
+
+        if (existingBook != null) {
+            throw new IllegalArgumentException(
+                    "A book with this ISBN already exists!"
+            );
+        }
+
+        // Save the book to PostgreSQL
+        bookDAO.addBook(book);
     }
 
-    //function to list all books
-    public List<Book> listBooks() {
-        return new ArrayList<>(books.values());
+
+    // 2. List all books
+    public List<Book> listBooks() throws SQLException {
+
+        return bookDAO.getAllBooks();
     }
 
-    //function to search for a book by title
-    public List<Book> searchBooksByTitle(String title) 
-    {
-        List<Book> result = books.values().stream()
-                .filter(book -> book.getTitle().toLowerCase().contains(title.toLowerCase()))
+    // 3. Search for books by title
+    public List<Book> searchBooksByTitle(String title)
+            throws SQLException {
+
+        return bookDAO.getAllBooks().stream()
+                .filter(book -> book.getTitle()
+                        .toLowerCase()
+                        .contains(title.toLowerCase()))
                 .toList();
-        return result;
     }
 
-    //function to remove a book by ISBN
-    public void removeBook(String isbn) {
-        books.remove(isbn);
-    }   
 
-    //function to register a new member
-    public void registerMember(Member member) {
-        members.add(member);
-    }
+    // 4. Remove a book by ISBN
+    public boolean removeBook(String isbn) throws SQLException {
 
-    //function to list all members
-    public List<Member> listMembers() {
-        return new ArrayList<>(members);
-    }
+        // Find the book in the database
+        Book book = bookDAO.getBookByISBN(isbn);
 
-    //function to let a member borrow a book
-    public boolean borrowBook(String memberId, String isbn) {
-        Member member = members.stream()
-                .filter(m -> m.getId().equals(memberId))
-                .findFirst()
-                .orElse(null);
-
-        if (member == null) {
-            System.out.println("Member not found.");
-            return false;
-        }
-
-        Book book = books.get(isbn);
+        // Check whether the book exists
         if (book == null) {
-            System.out.println("Book not found.");
+            throw new BookNotFoundException(
+                    "No book found with ISBN: " + isbn
+            );
+        }
+
+        // Prevent removal of borrowed books
+        if (!book.isAvailable()) {
             return false;
         }
 
-        try {
-            member.borrowBook(book);
-            return true;
-        } catch (BorrowLimitExceeded e) {
-            System.out.println(e.getMessage());
-            return false;
-        }
+        // Delete the book from PostgreSQL
+        return bookDAO.removeBook(isbn);
     }
 
-    //function to let a member return a book
-    public boolean returnBook(String memberId, String isbn) {
-        Member member = members.stream()
-                .filter(m -> m.getId().equals(memberId))
-                .findFirst()
-                .orElse(null);
 
-        if (member == null) {
-            System.out.println("Member not found.");
-            return false;
+    // 1. Register a new member
+    public void registerMember(Member member) throws SQLException {
+
+        // Check whether the member already exists in the database
+        Member existingMember =
+                memberDAO.getMemberByID(member.getMemberId());
+
+        if (existingMember != null) {
+            throw new IllegalArgumentException(
+                    "A member with this ID already exists!"
+            );
         }
 
-        Book book = books.get(isbn);
-        if (book == null) {
-            System.out.println("Book not found.");
-            return false;
-        }
-
-        member.returnBook(book);
-        return true;
+        // Register the member in PostgreSQL
+        memberDAO.addMember(member);
     }
+
+
+    // 2. List all registered members
+    public List<Member> listMembers() throws SQLException {
+
+        return memberDAO.getAllMembers();
+    }
+
+
+    // 3. Borrow a book
+    public void borrowBook(String memberId, String isbn)
+            throws SQLException, BorrowLimitExceededException {
+
+        // Delegate the borrowing operation to BorrowDAO
+        borrowDAO.borrowBook(memberId, isbn);
+
+        //System.out.println("Book borrowed successfully!");
+    }
+
+
+    // 4. Return a book
+    public void returnBook(String memberId, String isbn)
+            throws SQLException {
+
+        // Delegate the return operation to BorrowDAO
+        borrowDAO.returnBook(memberId, isbn);
+
+        //System.out.println("Book returned successfully!");
+    }
+
+
+    // 1. List all available books
+    
+    public List<Book> getAvailableBooks() throws SQLException {
+
+        return bookDAO.getAllBooks().stream()
+                .filter(Book::isAvailable)
+                .toList();
+    }
+
+
+    // 2. List all borrowed books
+    
+    public List<Book> getBorrowedBooks() throws SQLException {
+
+        return bookDAO.getAllBooks().stream()
+                .filter(book -> !book.isAvailable())
+                .toList();
+    }
+
+    // 3. Get the number of books borrowed by a member
+    public int getBorrowedBookCount(String memberId) throws SQLException {
+
+        return borrowDAO.getBorrowedBookCount(memberId);
+    }
+
+
+    // Generate a library summary
+    public void generateLibraryReport() throws SQLException {
+
+        // Retrieve library statistics from PostgreSQL
+        Map<String, Integer> report =
+                reportDAO.getLibrarySummary();
+
+        // Display the report
+        System.out.println("\n===== LIBRARY REPORT =====");
+
+        System.out.println(
+                "Total books: " + report.get("total_books")
+        );
+
+        System.out.println(
+                "Available books: " + report.get("available_books")
+        );
+
+        System.out.println(
+                "Borrowed books: " + report.get("borrowed_books")
+        );
+
+        System.out.println(
+                "Total members: " + report.get("total_members")
+        );
+
+        System.out.println(
+                "Members with borrowed books: "
+                + report.get("members_with_borrowed_books")
+        );
+
+        System.out.println(
+                "Members without borrowed books: "
+                + report.get("members_without_borrowed_books")
+        );
+
+        System.out.println("==========================");
+    }
+
+
 
 }
