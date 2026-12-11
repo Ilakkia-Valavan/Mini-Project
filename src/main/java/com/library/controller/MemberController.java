@@ -43,7 +43,7 @@ public class MemberController {
     // GET: Retrieve a member by ID
     @GetMapping("/{memberId}")
     public ResponseEntity<Member> getMemberByID(
-            @PathVariable String memberId) throws SQLException {
+            @PathVariable("memberId") String memberId) throws SQLException {
 
         Member member = libraryService.getMemberById(memberId);
 
@@ -65,7 +65,7 @@ public class MemberController {
     // DELETE: Remove a member by their member ID
     @DeleteMapping("/{memberId}")
     public ResponseEntity<Void> removeMember(
-            @PathVariable String memberId) throws SQLException {
+            @PathVariable("memberId") String memberId) throws SQLException {
 
         boolean removed = libraryService.removeMember(memberId);
 

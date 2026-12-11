@@ -44,7 +44,7 @@ public class BookController {
     // GET: Retrieve a book by ISBN
     @GetMapping("/{isbn}")
     public ResponseEntity<Book> getBookByISBN(
-            @PathVariable String isbn) throws SQLException {
+            @PathVariable("isbn") String isbn) throws SQLException {
 
         Book book = libraryService.getBookByISBN(isbn);
 
@@ -83,7 +83,7 @@ public class BookController {
     // DELETE: Remove a book by ISBN
     @DeleteMapping("/{isbn}")
     public ResponseEntity<Void> removeBook(
-            @PathVariable String isbn) throws SQLException {
+            @PathVariable("isbn") String isbn) throws SQLException {
 
         boolean removed = libraryService.removeBook(isbn);
 
