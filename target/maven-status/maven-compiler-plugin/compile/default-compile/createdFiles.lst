@@ -7,6 +7,7 @@ com\library\dao\ReportDAO.class
 com\library\model\Book.class
 com\library\exception\BorrowLimitExceededException.class
 com\library\LibraryApplication.class
+com\library\exception\GlobalExceptionHandler.class
 com\library\controller\BookController.class
 com\library\controller\MemberController.class
 com\library\dao\BookDAO.class

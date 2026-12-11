@@ -1,328 +1,90 @@
-# Mini Library Console Project Report
+# Library Management System
 
-## 1. Project Overview
+A Library Management System built using Java, Spring Boot, JDBC, and PostgreSQL. The application provides REST APIs for managing books, library members, borrowing and returning books, and generating library reports.
 
-The Mini Library Console Project is a Java-based console application
-designed to manage library operations, including book management, member
-registration, borrowing and returning books, and generating library
-reports.
+## Technologies Used
 
-The application uses **Java, JDBC (Java Database Connectivity), Maven,
-and PostgreSQL** to manage and store library information.
+- Java 21
+- Spring Boot 3.5.7
+- Maven
+- PostgreSQL
+- JDBC
+- REST API
+- Jakarta Validation
+- JUnit 5 and Mockito
+- Postman
 
-## 2. Database Configuration
+## Features
 
-The project uses a locally hosted PostgreSQL database named
-**`library_db`**.
+- Add, list, search, and remove books.
+- Register, list, retrieve, and remove members.
+- Borrow and return books.
+- Enforce a maximum borrowing limit of three books per member.
+- View borrowed book counts.
+- Generate library summary reports.
+- Validate incoming request data.
+- Handle application exceptions globally.
 
+## API Endpoints
 
-## 3. Database Structure
+### Books — `/api/books`
 
-The `library_db` database contains three main tables:
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/books` | List all books |
+| GET | `/api/books/{isbn}` | Get a book by ISBN |
+| GET | `/api/books/search?title=Java` | Search books by title |
+| POST | `/api/books` | Add a book |
+| DELETE | `/api/books/{isbn}` | Remove a book |
 
-1.  `books`
-2.  `members`
-3.  `borrowed_books`
+### Members — `/api/members`
 
-### 3.1 Books Table
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/members` | List all members |
+| GET | `/api/members/{memberId}` | Get member details |
+| POST | `/api/members` | Register a member |
+| DELETE | `/api/members/{memberId}` | Remove a member |
+| GET | `/api/members/{memberId}/borrowed-books` | Get borrowed book count |
+| POST | `/api/members/{memberId}/borrow/{isbn}` | Borrow a book |
+| POST | `/api/members/{memberId}/return/{isbn}` | Return a book |
 
-The `books` table stores information about books available in the
-library.
+### Reports — `/api/reports`
 
-  Column        Data type        Constraints
-  ------------- ---------------- ------------------------
-  `isbn`        `VARCHAR(20)`    Primary key, NOT NULL
-  `title`       `VARCHAR(255)`   NOT NULL
-  `author`      `VARCHAR(255)`   NOT NULL
-  `year`        `INTEGER`        NOT NULL
-  `available`   `BOOLEAN`        NOT NULL, DEFAULT TRUE
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/reports` | Generate library summary |
 
-**Constraints:**
+## Database Configuration
 
--   ISBN uniquely identifies each book.
--   Title, author, and year are mandatory.
--   The year must be greater than zero.
--   Availability indicates whether a book can be borrowed.
--   Availability defaults to `TRUE`.
+Create a PostgreSQL database named `library_db`.
 
-### 3.2 Members Table
+Configure the database connection in `application.properties` and provide your PostgreSQL password through the `DB_PASSWORD` environment variable.
 
-The `members` table stores information about registered library members.
+## Running the Application
 
-  Column        Data type        Constraints
-  ------------- ---------------- -----------------------
-  `member_id`   `VARCHAR(20)`    Primary key, NOT NULL
-  `name`        `VARCHAR(255)`   NOT NULL
-  `email`       `VARCHAR(255)`   NOT NULL
+Set your database password in PowerShell:
 
-**Constraints:**
-
--   Member ID uniquely identifies each member.
--   Name and email are mandatory fields.
-
-### 3.3 Borrowed Books Table
-
-The `borrowed_books` table stores information about books currently
-borrowed by library members.
-
-  ----------------------------------------------------------------------------
-  Column                  Data type                    Constraints
-  ----------------------- ---------------------------- -----------------------
-  `member_id`             `VARCHAR(20)`                NOT NULL, foreign key
-
-  `isbn`                  `VARCHAR(20)`                NOT NULL, foreign key
-
-  `borrowed_at`           `TIMESTAMP WITH TIME ZONE`   DEFAULT
-                                                       CURRENT_TIMESTAMP
-  ----------------------------------------------------------------------------
-
-**Constraints:**
-
--   The combination of `member_id` and `isbn` forms the composite
-    primary key.
--   `member_id` references the `members` table.
--   `isbn` references the `books` table.
--   ISBN also has a UNIQUE constraint, ensuring that a book cannot be
-    borrowed by multiple members simultaneously.
--   `borrowed_at` automatically records the borrowing timestamp.
-
-### 3.4 Database Relationships
-
--   One member can have multiple active borrowing records.
--   One book can have only one active borrowing record.
--   The `borrowed_books` table connects members with their borrowed
-    books.
-
-When a book is borrowed, a record is inserted into `borrowed_books`, and
-its availability in `books` is updated to `FALSE`.
-
-When a book is returned, its borrowing record is deleted, and its
-availability is updated to `TRUE`.
-
-**Note:** The current design stores active borrowing records only. Since
-a record is deleted when a book is returned, the database does not
-maintain a complete borrowing history.
-
-## 4. Application Architecture
-
-The project follows a layered architecture to separate application
-responsibilities.
-
-  
-**Application execution flow:**
-
-
-
-## 5. Main Application Features
-
-The application provides the following functionality:
-
-1.  Add new books to the library.
-2.  Display all registered books.
-3.  Search for books by title.
-4.  Remove books from the library.
-5.  Register new library members.
-6.  Display all registered members.
-7.  Borrow books.
-8.  Return borrowed books.
-9.  Display available books.
-10. Display borrowed books.
-11. Generate library summary reports.
-12. Exit the application.
-
-The application also enforces a borrowing limit of three books per
-member.
-
-Custom exceptions handle situations such as unavailable books, books
-that cannot be found, and members exceeding their borrowing limit.
-
-## 6. Technologies Used
-
- 
-
-## 7. Testing and Verification
-
-The application was tested using JUnit 5.
-
-A total of **73 automated tests** were executed successfully.
-
-  Test category                 Tests
-  -------------------------- --------
-  `BookDAOTest`                     6
-  `BorrowDAOTest`                  18
-  `MemberDAOTest`                   6
-  `ReportDAOTest`                   4
-  `DatabaseConnectionTest`          1
-  `BookTest`                        3
-  `MemberTest`                      7
-  `LibraryServiceTest`             28
-  **Total**                    **73**
-
-**Test results:**
-
--   Tests run: 73
--   Failures: 0
--   Errors: 0
--   Skipped: 0
--   Build status: **SUCCESS**
-
-The tests verified database connectivity, book management, member
-management, borrowing and returning operations, reporting functionality,
-and application business logic.
-
-## 8. GitHub Repository and Project Setup
-
-The project has been uploaded to GitHub so that other developers can
-access the source code, clone the repository, configure their own
-database, and run the application locally.
-
-The following instructions explain how to set up and run the project on
-another computer.
-
-### 8.1 Prerequisites
-
-Before running the project, install the following:
-
-  Software       Requirement
-  -------------- ----------------------------------
-  Java JDK       Version 21
-  Apache Maven   Installed and available on PATH
-  PostgreSQL     Installed and running
-  Git            Required to clone the repository
-
-Verify the installations using PowerShell or a terminal:
-
-``` powershell
-java -version
-mvn -version
-git --version
-psql --version
-```
-
-### 8.2 Clone the GitHub Repository
-
-Open PowerShell or a terminal and navigate to the directory where you
-want to store the project.
-
-Run:
-
-``` powershell
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-```
-
-Navigate into the cloned project directory:
-
-``` powershell
-cd <YOUR_PROJECT_FOLDER>
-```
-
-Replace the placeholders with the actual GitHub repository URL and
-project folder name.
-
-### 8.3 Create the PostgreSQL Database
-
-Make sure PostgreSQL is running.
-
-Open the PostgreSQL shell from PowerShell:
-
-``` powershell
-psql -U postgres -d postgres -h localhost
-```
-
-Enter the PostgreSQL password when prompted.
-
-Create the database:
-
-``` sql
-CREATE DATABASE library_db;
-```
-
-Connect to the newly created database:
-
-``` sql
-\c library_db
-```
-
-### 8.4 Create the Database Tables
-
-
-
-### 8.5 Configure the Database Password
-
-The application retrieves the PostgreSQL password from the `DB_PASSWORD`
-environment variable.
-
-In PowerShell, configure it using:
-
-``` powershell
+```powershell
 $env:DB_PASSWORD = "YOUR_POSTGRES_PASSWORD"
 ```
 
-Replace `YOUR_POSTGRES_PASSWORD` with the password for the PostgreSQL
-account configured in `DatabaseConnection.java`.
+Start the application:
 
-This sets the environment variable for the current PowerShell session.
-If a new terminal is opened, configure it again.
-
-Do not commit database passwords or other secrets to GitHub.
-
-### 8.6 Build the Maven Project
-
-Navigate to the project root directory containing `pom.xml`.
-
-Run:
-
-``` powershell
-mvn clean install
+```powershell
+mvn spring-boot:run
 ```
 
-This command:
+The application runs at:
 
--   Cleans previous build files.
--   Compiles the Java source code.
--   Downloads required Maven dependencies.
--   Compiles the test classes.
--   Executes automated tests.
--   Packages the application.
+`http://localhost:8081`
 
-### 8.7 Run the Automated Tests
+## Running Tests
 
-To execute the project's automated test suite:
+Run the automated test suite:
 
-``` powershell
-mvn test
+```powershell
+mvn clean test
 ```
 
-The tests verify the application's database operations, business logic,
-and other implemented functionality.
-
-The PostgreSQL server and database must be available, and the
-`DB_PASSWORD` environment variable must be configured for
-database-backed tests.
-
-### 8.8 Run the Application
-
-To launch the Mini Library Console Application, execute:
-
-
-
-## 9. Important Notes for Developers
-
-
-
-## 10. Conclusion
-
-The Mini Library Console Project demonstrates the implementation of a
-Java-based library management system integrated with PostgreSQL using
-JDBC.
-
-The project applies object-oriented programming, layered architecture,
-database connectivity, SQL queries, exception handling, Maven dependency
-management, and automated testing.
-
-The application successfully completed 73 automated tests with zero
-failures, errors, or skipped tests.
-
-By uploading the project to GitHub and providing database setup and
-execution instructions, the project can be cloned, configured, and
-executed by other developers on their own computers.
+Latest test result: **72 tests passed, 0 failures, 0 errors.**

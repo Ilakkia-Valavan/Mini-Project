@@ -13,8 +13,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
 import com.library.model.Book;
 import com.library.service.LibraryService;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/books")
@@ -29,49 +34,65 @@ public class BookController {
 
     // GET: Retrieve all books
     @GetMapping
-    public List<Book> getAllBooks() throws SQLException {
-        return libraryService.listBooks();
+    public ResponseEntity<List<Book>> getAllBooks() throws SQLException {
+        //return libraryService.listBooks();
+        List<Book> books = libraryService.listBooks();
+
+        return ResponseEntity.ok(books);
     }
 
     // GET: Retrieve a book by ISBN
-    /* 
     @GetMapping("/{isbn}")
-    public Book getBookByISBN(@PathVariable String isbn)
-            throws SQLException {
+    public ResponseEntity<Book> getBookByISBN(
+            @PathVariable String isbn) throws SQLException {
 
-        return libraryService.getBookByISBN(isbn);
+        Book book = libraryService.getBookByISBN(isbn);
+
+        if (book == null) {
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .build();
+        }
+
+        return ResponseEntity.ok(book);
     }
-    */
 
     // GET: Search books by title
     @GetMapping("/search")
-    public List<Book> searchBooksByTitle(@RequestParam String title)
-            throws SQLException {
+    public ResponseEntity<List<Book>> searchBooksByTitle(
+            @RequestParam String title) throws SQLException {
 
-        return libraryService.searchBooksByTitle(title);
+        List<Book> books = libraryService.searchBooksByTitle(title);
+
+        return ResponseEntity.ok(books);
     }
 
     // POST: Add a new book
     @PostMapping
-    public String addBook(@RequestBody Book book)
+    public ResponseEntity<String> addBook(@Valid @RequestBody Book book)
             throws SQLException {
 
         libraryService.addBook(book);
 
-        return "Book added successfully!";
+        //return "Book added successfully!";
+        return ResponseEntity
+            .status(HttpStatus.CREATED)
+            .body("Book added successfully!");
     }
 
     // DELETE: Remove a book by ISBN
     @DeleteMapping("/{isbn}")
-    public String removeBook(@PathVariable String isbn)
-            throws SQLException {
+    public ResponseEntity<Void> removeBook(
+            @PathVariable String isbn) throws SQLException {
 
         boolean removed = libraryService.removeBook(isbn);
 
         if (!removed) {
-            return "Book cannot be removed because it is currently borrowed!";
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .build();
         }
 
-        return "Book removed successfully!";
+        return ResponseEntity.noContent().build();
     }
 }

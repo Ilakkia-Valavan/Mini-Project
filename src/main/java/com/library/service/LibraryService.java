@@ -162,8 +162,8 @@ public class LibraryService {
         return memberDAO.getAllMembers();
     }
 
-    // Get a member by their member ID
-    public Member getMemberByID(String memberId) throws SQLException {
+    // 2.2.1 Get a member by their member ID
+    public Member getMemberById(String memberId) throws SQLException {
         Member member = memberDAO.getMemberByID(memberId);
 
         if (member == null) {
@@ -175,7 +175,7 @@ public class LibraryService {
         return member;
     }
 
-    // Remove a member by their member ID
+    // 2.2.2 Remove a member by their member ID
     public boolean removeMember(String memberId) throws SQLException {
 
         Member member = memberDAO.getMemberByID(memberId);

@@ -1,8 +1,10 @@
+
 package com.library.controller;
 
 import java.sql.SQLException;
 import java.util.Map;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,11 +22,13 @@ public class ReportController {
         this.libraryService = libraryService;
     }
 
-    // GET: Generate the complete library report
+    // Generate and retrieve the library report
     @GetMapping
-    public Map<String, Integer> generateLibraryReport()
+    public ResponseEntity<Map<String, Integer>> generateLibraryReport()
             throws SQLException {
 
-        return libraryService.generateLibraryReport();
+        Map<String, Integer> report = libraryService.generateLibraryReport();
+
+        return ResponseEntity.ok(report);
     }
 }

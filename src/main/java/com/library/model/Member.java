@@ -1,17 +1,25 @@
 //Member.java
-
-
 package com.library.model;
 
 import java.util.HashSet;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 
 import com.library.exception.BorrowLimitExceededException;
 
 public class Member {
 
+    @NotBlank(message = "Member name is required")
     private String name;
+
+    @NotBlank(message = "Member ID is required")
     private String memberId;
+
+    @NotBlank(message = "Email is required")
+    @Email(message = "Please provide a valid email address")
     private String email;
+
     private HashSet<String> borrowedBooks;
 
     public Member(String name, String memberId, String email) {
@@ -52,7 +60,6 @@ public class Member {
 
     // Return a book
     public boolean returnBook(String isbn) {
-
         return borrowedBooks.remove(isbn);
     }
 }

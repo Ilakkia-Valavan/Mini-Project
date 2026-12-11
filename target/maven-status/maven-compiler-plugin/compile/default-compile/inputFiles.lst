@@ -8,6 +8,7 @@ C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\libra
 C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\library\exception\BookNotAvailableException.java
 C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\library\exception\BookNotFoundException.java
 C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\library\exception\BorrowLimitExceededException.java
+C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\library\exception\GlobalExceptionHandler.java
 C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\library\LibraryApplication.java
 C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\library\model\Book.java
 C:\Users\ilakk\OneDrive\Desktop\Mavens 2026\Mini-Project\src\main\java\com\library\model\BorrowedBook.java

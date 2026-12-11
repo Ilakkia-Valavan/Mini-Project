@@ -1,9 +1,10 @@
-
 package com.library.controller;
 
 import java.sql.SQLException;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.library.exception.BorrowLimitExceededException;
 import com.library.model.Member;
 import com.library.service.LibraryService;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/members")
@@ -29,72 +32,85 @@ public class MemberController {
 
     // GET: Retrieve all members
     @GetMapping
-    public List<Member> getAllMembers() throws SQLException {
+    public ResponseEntity<List<Member>> getAllMembers()
+            throws SQLException {
 
-        return libraryService.listMembers();
+        List<Member> members = libraryService.listMembers();
+
+        return ResponseEntity.ok(members);
     }
 
     // GET: Retrieve a member by ID
     @GetMapping("/{memberId}")
-    public Member getMemberByID(@PathVariable String memberId)
-            throws SQLException {
+    public ResponseEntity<Member> getMemberByID(
+            @PathVariable String memberId) throws SQLException {
 
-        return libraryService.getMemberByID(memberId);
+        Member member = libraryService.getMemberById(memberId);
+
+        return ResponseEntity.ok(member);
     }
 
     // POST: Register a new member
     @PostMapping
-    public String registerMember(@RequestBody Member member)
-            throws SQLException {
+    public ResponseEntity<String> registerMember(
+            @Valid @RequestBody Member member) throws SQLException {
 
         libraryService.registerMember(member);
 
-        return "Member registered successfully!";
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body("Member registered successfully!");
     }
 
     // DELETE: Remove a member by their member ID
     @DeleteMapping("/{memberId}")
-    public String removeMember(@PathVariable String memberId)
-            throws SQLException {
+    public ResponseEntity<Void> removeMember(
+            @PathVariable String memberId) throws SQLException {
 
         boolean removed = libraryService.removeMember(memberId);
 
         if (!removed) {
-            return "Member could not be removed.";
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .build();
         }
 
-        return "Member removed successfully!";
+        return ResponseEntity.noContent().build();
     }
 
     // GET: Retrieve the number of books borrowed by a member
     @GetMapping("/{memberId}/borrowed-books")
-    public int getBorrowedBookCount(@PathVariable String memberId)
-            throws SQLException {
+    public ResponseEntity<Integer> getBorrowedBookCount(
+            @PathVariable String memberId) throws SQLException {
 
-        return libraryService.getBorrowedBookCount(memberId);
+        int borrowedCount = libraryService.getBorrowedBookCount(memberId);
+
+        return ResponseEntity.ok(borrowedCount);
     }
 
     // POST: Borrow a book
     @PostMapping("/{memberId}/borrow/{isbn}")
-    public String borrowBook(
+    public ResponseEntity<String> borrowBook(
             @PathVariable String memberId,
             @PathVariable String isbn)
             throws SQLException, BorrowLimitExceededException {
 
         libraryService.borrowBook(memberId, isbn);
 
-        return "Book borrowed successfully!";
+        return ResponseEntity
+                .ok("Book borrowed successfully!");
     }
 
     // POST: Return a borrowed book
     @PostMapping("/{memberId}/return/{isbn}")
-    public String returnBook(
+    public ResponseEntity<String> returnBook(
             @PathVariable String memberId,
             @PathVariable String isbn)
             throws SQLException {
 
         libraryService.returnBook(memberId, isbn);
 
-        return "Book returned successfully!";
+        return ResponseEntity
+                .ok("Book returned successfully!");
     }
 }
